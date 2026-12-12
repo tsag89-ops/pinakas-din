@@ -29,9 +29,14 @@ The templates include a six-terminal **Κοινή μπάρα** and **Μπάρα 
 New wires default to **Αυτόματο**. The project display palette uses declared AC roles and recognized virtual source terminals, including continuity through each bar. Untyped or conflicting nets are dashed rather than guessed. Existing manual colors stay unchanged; the wiring check notes a mismatch with the drawing palette if a net has a definite role. The virtual DC red/black palette is a simulator convention, not a physical wiring specification.
 
 ## Cabinet layouts and photos
-Use the cabinet preset or set up to 12 DIN rails with up to 72 module slots each. These are drawing capacities, not physical enclosure clearances or thermal limits. Existing COM and PE bars move into an independent terminal bay without changing IDs or wiring. Add independent COM, N and PE bars from that bay. Layout-only converter, smart-home and industrial templates have indicative terminals and sizes; match the manufacturer's actual documentation. The AC → DC calculator estimates power/energy from chosen efficiency and power factor; it does not simulate switching or a connected converter.
+Use the cabinet preset or set up to 12 DIN rails with up to 72 module slots each. These are drawing capacities, not physical enclosure clearances or thermal limits. Existing rail-mounted COM and PE bars move off the rails without changing IDs or wiring. Add independent COM, N and PE bars with **+ Μπάρα**. Layout-only converter, smart-home and industrial templates have indicative terminals and sizes; match the manufacturer's actual documentation. The AC → DC calculator estimates power/energy from chosen efficiency and power factor; it does not simulate switching or a connected converter.
 
 Photos are stored with their attribution and reuse terms in `docs/photos/`. Photos marked representative illustrate a family rather than an exact SKU. The appearance brand does not change model, terminals, ratings or wire connections. Unknown photos fall back to original vector artwork.
+
+## Wiring safeguards and quick dialogs
+The buttons beside the rails open connection editing, wiring/continuity checks and cabinet settings without scrolling to another section. Tap a mounted component outside wiring mode to edit it. Use the connection dialog to set roles, wire colors and labels; direct terminal taps use automatic color.
+
+New and edited wires are rejected if they join conflicting known roles on the same modeled net, including indirect N–PE bridges through a common bar, or use invalid pins on recognized templates. Existing drawings and imports are preserved and checked without rewriting them. Real component pinouts remain unverified, even for known catalog models. Intentional neutral-earth bonding at the source, internal device behavior and installation compliance are outside the wiring check.
 
 ## Release verification
 For each UI change, capture actual screenshots from the changed flow in the running app (preferably the GitHub Pages deployment) and share them with the owner. For cutout changes, check both the catalog tiles and mounted parts. Do not use mockups as evidence.

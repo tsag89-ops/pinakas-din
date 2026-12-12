@@ -214,3 +214,23 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 .catalogDisplay summary,.photoCredits summary{cursor:pointer;color:var(--accent-dark)}
 .catalogPhotoSettings{margin:.35rem 0}
 .visualTile .partFace{height:74px}
+
+/* Short, keyboard-accessible task dialogs keep the board at the same scroll position. */
+.boardSettingsShortcut{margin:.35rem 0}
+.wireNotice{margin:.35rem 0 .65rem;padding:.6rem .8rem;border:1px solid #d6e0e9;border-radius:8px;background:#f1f7fc;color:#243f57}
+.wireNotice[data-level="error"]{background:#fff0f1;border-color:#efb6bd;color:#8c2033;font-weight:650}
+.wireNotice[data-level="review"]{background:#fff7e8;border-color:#edd19e;color:#694006}
+.quickDialog{width:min(650px,calc(100% - 24px));max-width:none;max-height:min(86vh,760px);max-height:min(86dvh,760px);padding:0;overflow:hidden}
+.quickDialog[open]{display:flex;flex-direction:column}
+.quickDialogHead{width:100%;margin:0;display:flex;gap:.8rem;flex-wrap:nowrap;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.quickDialogHead h2{margin:0;font-size:clamp(1.05rem,3.8vw,1.35rem)}
+.quickDialogHead form{margin:0;flex-shrink:0}
+.quickDialogBody{overflow:auto;overscroll-behavior:contain;padding:12px 16px 18px;min-height:0}
+.quickDialogBody>p:first-child,.quickDialogBody .checkPanel{margin-top:0}
+#linkForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;align-items:end}
+#linkForm label{min-width:0}#linkForm :is(select,input){width:100%;min-width:0}
+.wireFormActions{grid-column:1/-1;justify-content:flex-end}
+@media(min-width:560px){#linkForm{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#deviceDialog #deviceEditor{margin:0;padding:0;border:0}
+@media print{dialog{display:none!important}}
+#wireDialog>#wireFeedback{flex-shrink:0;margin:.55rem 16px 0}
