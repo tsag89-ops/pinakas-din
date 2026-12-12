@@ -1,0 +1,5 @@
+OpenCircuitLabs Circuit Simulator, solver.js, included unmodified as ocl-solver.mjs.
+Pinned revision: 3e0e0056e8c248e2cce34b85d5a80db5a15c718f
+Upstream: https://github.com/opencircuitlabs/circuit-simulator/tree/3e0e0056e8c248e2cce34b85d5a80db5a15c718f
+MIT License: OPEN-CIRCUIT-LABS-LICENSE.txt in this directory.
+Pínakas DIN's circuit adapter, relay and trip state logic, and editor are separate from the upstream solver.

@@ -1,2 +1,21 @@
-# pinakas-din
-Πίνακας DIN: free, browser-local DIN rail layout editor and educational circuit simulator.
+# Πίνακας DIN
+Static Greek-language DIN rail editor, virtual AC/DC simulation, materials lists and solar/battery estimates. No build step, backend, login, telemetry or project database.
+
+## Publish with GitHub Pages
+1. Create a new GitHub repository (suggested name: `pinakas-din`). If you want public source, create it as **Public**. Unzip this package and upload the extracted files and folders to the root of `main`, keeping the `docs` folder. Do not upload your own project backups.
+2. In **Settings → Pages**, choose **Deploy from a branch → main → /docs**, then **Save**. Open the URL GitHub shows after it builds. Keep the final URL stable because moving to another site or path does not move the saved projects.
+3. Test two separate browser profiles: save a project in A, reload A to check it persists, and confirm B starts blank. If moving from the original private app, export a JSON backup there and import it here manually.
+
+## Local development
+From the extracted repository root, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs` and open `http://127.0.0.1:8000/`. Do not open index.html as a file: modules and catalog loading need HTTP. Run `node --test tests/*.mjs` (Node.js 22+ recommended).
+
+## Privacy and limitations
+Projects, wiring, notes and logos are saved in localStorage. Reloading retains them in the same browser profile. A different profile or device does not see those saves. People sharing the same browser profile can see the same data. The storage key is scoped to the site's path for convenience, **not** as a security boundary: other pages under the same origin can access its storage. Prefer a dedicated subdomain if you host unrelated code at the same origin. Clearing site data or using private browsing can remove projects; use JSON backups. Exports are local files and are readable by anyone you share them with. There is no automatic cloud sync. Hosting can log ordinary requests for static files; the editor does not send project contents. External catalog/reference links open only when clicked.
+
+The virtual simulator cannot test physical cables, certify an installation, or replace review by a qualified electrician. Catalog dimensions and sizing outputs are indicative; verify product datasheets.
+
+## Credits and licensing
+The bundled [OpenCircuitLabs solver](docs/vendor/SOURCE.txt) retains its [MIT notice](docs/vendor/OPEN-CIRCUIT-LABS-LICENSE.txt). Catalog records link individually to their sources. Selected PV model names and rated outputs reference the [pinned SAM CEC dataset](https://github.com/NatLabRockies/SAM/blob/55e2cfae41010738aecef14207e8824302573947/deploy/libraries/CEC%20Modules.csv); the [SAM notice](docs/vendor/SAM-LICENSE.txt) is included. Brand names identify parts and do not imply endorsement. This export does not pick a public reuse license for the original app code; choose one separately if desired.
+
+## Public UI refresh
+The lightweight workbench keeps the same storage key and backup format as the first public ZIP. Update the source at the same Pages URL to retain local projects. The primary phone flow is **+ Εξάρτημα → search → tap to add**. Samples open as separate projects. Project backup, import, duplication and deletion are grouped under **Αρχεία έργων**.
