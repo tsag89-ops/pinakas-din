@@ -4,9 +4,15 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 function node(tag,val,cls){const n=document.createElement(tag);if(val!==undefined)n.textContent=val;if(cls)n.className=cls;return n}
 const history=DINEditor.editHistory();
 const smallLayout=matchMedia('(max-width: 899px)');
-let libraryOpen=false;
-function showLibrary(open,focus=true){libraryOpen=open;document.body.classList.toggle('libraryOpen',open);$('openLibrary').setAttribute('aria-expanded',String(!smallLayout.matches||open));if(focus){const n=open?$('partSearch'):$('openLibrary');n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'});}}
-$('openLibrary').onclick=()=>showLibrary(true);$('closeLibrary').onclick=()=>showLibrary(false);smallLayout.addEventListener('change',()=>showLibrary(libraryOpen,false));showLibrary(false,false);
+let libraryOpen=false,libraryTrigger='openLibrary';
+function showLibrary(open,focus=true){
+ libraryOpen=open;document.body.classList.toggle('libraryOpen',open);
+ for(const id of ['openLibrary','openBars'])$(id).setAttribute('aria-expanded',String(!smallLayout.matches||open));
+ if(focus){const n=open?$('partSearch'):$(libraryTrigger);n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'});}
+}
+$('openLibrary').onclick=()=>{libraryTrigger='openLibrary';showLibrary(true);};
+$('closeLibrary').onclick=()=>showLibrary(false);
+smallLayout.addEventListener('change',()=>showLibrary(libraryOpen,false));showLibrary(false,false);
 let state, storageOK=true, selected='', slotTarget=null, move=false, zoom=44, installEvent;
 try{state=JSON.parse(localStorage.getItem(key));if(!state||!Array.isArray(state.projects)||!state.projects.length||!state.projects.every(M.valid))state=null;}catch(e){storageOK=false;}
 if(!state){const p=M.empty();state={projects:[p],active:p.id};}else state.projects=state.projects.map(M.migrateBars);
@@ -193,21 +199,32 @@ function deviceButton(d){
  n.dataset.id=d.id;n.dataset.family=partByCode.get(d.type)?.family??'';
  n.setAttribute('aria-label',d.label+' · '+devicePosition(d));
  const ref=displayReference(d);n.title=d.label+(ref&&ref!==d.label?' · '+ref:'');
- n.append(partFace(d,true),node('strong',d.label,'deviceCaption'));n.draggable=!M.isOffRail(d);
+ const offRail=M.isOffRail(d),face=partFace(d,true);
+ if(offRail){
+  n.classList.add('mountedBar');
+  const svg=face.querySelector('svg'),vb=svg?.getAttribute('viewBox')?.split(' ');
+  if(vb)svg.setAttribute('viewBox','0 18 '+vb[2]+' 46');
+  n.append(face);
+ }else n.append(face,node('strong',d.label,'deviceCaption'));
+ n.draggable=!offRail;
  n.ondragstart=e=>{if(n.draggable)e.dataTransfer.setData('application/x-din-device',d.id);};
  n.onclick=()=>{selected=d.id;move=false;render();};return n;
 }
+$('openBars').onclick=()=>{
+ libraryTrigger='openBars';
+ setCatalogMode('template');$('photosOnly').checked=false;
+ $('partGroup').value='terminal';$('partSearch').value='μπαρα';
+ resetResults();showLibrary(true);
+};
 function renderRails(p){
  const rails=$('rails');rails.replaceChildren();
- const bay=node('section',undefined,'barBay'),barGrid=node('div',undefined,'barGrid'),barTitle=node('strong','Μπάρες εκτός ράγας');
- bay.setAttribute('aria-label','Μπάρες εκτός ράγας');
- const add=node('button','+ Μπάρα','quiet');
- add.onclick=()=>{setCatalogMode('template');$('partGroup').value='terminal';$('partSearch').value='μπαρα';resetResults();showLibrary(true);};
- const barTop=node('div',undefined,'barTop');barTop.append(barTitle,add);bay.append(barTop,barGrid);
  const offRail=p.devices.filter(M.isOffRail).sort((a,b)=>a.s-b.s);
- for(const d of offRail)barGrid.append(deviceButton(d));
- if(!offRail.length)barGrid.append(node('span','Πρόσθεσε κοινή, ουδετέρου ή γείωσης.','muted'));
- rails.append(bay);
+ if(offRail.length){
+  const supports=node('div',undefined,'mountedBars');
+  supports.setAttribute('role','group');supports.setAttribute('aria-label','Μπάρες εκτός ράγας');
+  for(const d of offRail)supports.append(deviceButton(d));
+  rails.append(supports);
+ }
  for(let r=0;r<p.rows;r++){const rail=node('section',undefined,'rail'),grid=node('div',undefined,'railgrid');rail.append(node('strong','Ράγα '+(r+1)),grid);grid.style.gridTemplateColumns='repeat('+p.width+','+zoom+'px)';
  for(let s=0;s<p.width;s++){const n=node('button',String(s+1),'slot');n.style.gridColumn=s+1;n.style.gridRow='2';n.setAttribute('aria-label','Ράγα '+(r+1)+', θέση '+(s+1));n.dataset.slot=r+':'+s;n.onclick=()=>{
   if(move&&selected){relocate(selected,r,s);return;}
@@ -236,7 +253,7 @@ function anchors(p,rails){
  for(const d of p.devices){const e=elements.get(d.id);if(!e)continue;const r=e.getBoundingClientRect(), names=ports(d,p);
   for(const [i,t] of names.entries()){
    const bar=DINBus.get(d.type);if(bar){
-    const x=r.left-root.x+(i+1)*r.width/(names.length+1),y=r.top-root.y+r.height*41/86;
+    const x=r.left-root.x+(i+1)*r.width/(names.length+1),y=r.top-root.y+r.height*(M.isOffRail(d)?0.5:41/86);
     map.set(JSON.stringify([d.id,WireCheck.norm(t)]),{x,y,id:d.id,t,d,top:false});continue;
    }
    const top=i%2===0,column=Math.floor(i/2),n=Math.ceil((names.length-(top?0:1))/2), x=r.left-root.x+(column+1)*r.width/(n+1),y=(top?r.top+13:r.bottom-14)-root.y;

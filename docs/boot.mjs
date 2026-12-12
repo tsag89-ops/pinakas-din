@@ -13,5 +13,5 @@ globalThis.DINEnergy=DINEnergy;
 import * as DINSimulation from './sim.mjs?v=panel1';
 globalThis.DINSimulation=DINSimulation;
 const script=document.createElement('script');
-script.src='./app.js?v=cutouts1';
+script.src='./app.js?v=barsoutside1';
 document.head.append(script);

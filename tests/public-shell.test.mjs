@@ -18,3 +18,13 @@ test('public refresh retains v1 saves and local-only catalog and app resources',
  assert.doesNotMatch(app,/fetch\(|sendBeacon|XMLHttpRequest/);
  assert.match(energy,/fetch\(new URL\('\.\/products\.json(?:\?v=[a-z0-9]+)?',import\.meta\.url\)/);
 });
+test('bar tools are outside the canvas; mounted bars share the canvas overlay',()=>{
+ const html=read('index.html'), app=read('app.js'),css=read('style.css');
+ const tools=html.indexOf('class="canvashead boardTools"'),add=html.indexOf('id="openBars"'),canvas=html.indexOf('id="viewport"');
+ assert(tools>=0&&add>tools&&canvas>add);
+ assert.doesNotMatch(app,/barBay|barTop/);
+ assert.match(app,/if\(offRail\.length\)\{\s*const supports=node\('div',undefined,'mountedBars'\)/);
+ assert.match(app,/if\(wiring\)rails.append\(terminalButtons\(p,rails\)\)/);
+ assert.match(app,/height\*\(M.isOffRail\(d\)\?0\.5:41\/86\)/);
+ assert.match(css,/\.mountedBars \.mountedBar[^\{]+\{[^}]*background:transparent/);
+});
