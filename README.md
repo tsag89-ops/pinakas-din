@@ -38,5 +38,10 @@ The buttons beside the rails open connection editing, wiring/continuity checks a
 
 New and edited wires are rejected if they join conflicting known roles on the same modeled net, including indirect N–PE bridges through a common bar, or use invalid pins on recognized templates. Existing drawings and imports are preserved and checked without rewriting them. Real component pinouts remain unverified, even for known catalog models. Intentional neutral-earth bonding at the source, internal device behavior and installation compliance are outside the wiring check.
 
+## Local save conflicts and recovery
+The storage key and JSON backup format have not changed. Updated tabs serialize saves with Web Locks and compare their last-saved snapshot inside the lock. A stale tab keeps its draft open with an export option rather than replacing newer work. Export the draft before reloading. Close or refresh tabs running earlier builds; they do not participate in this check. On browsers without Web Locks, export to JSON; autosave fails closed.
+
+If the saved workspace cannot be opened, valid records are shown without overwriting the original. You can export the original, or explicitly save the recovered workspace; that action first archives the original locally, where it stays available under **Αρχεία έργων**. No projects are sent to a server.
+
 ## Release verification
 For each UI change, capture actual screenshots from the changed flow in the running app (preferably the GitHub Pages deployment) and share them with the owner. For cutout changes, check both the catalog tiles and mounted parts. Do not use mockups as evidence.
