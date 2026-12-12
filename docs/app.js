@@ -58,7 +58,7 @@ const allParts=[...Object.entries(DINBus.bars).map(([code,x])=>({code,name:x.nam
 const modelParts=DINEnergy.catalog.map(PartsVisual.modelPart).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'el',{numeric:true}));
 const partByCode=new Map([...allParts,...modelParts].map(p=>[p.code,p]));
 Families.virtual='Προσομοίωση AC/DC';
-const photos=DINPhotoPicker.photoIndex(typeof PartPhotos==='undefined'?[]:PartPhotos);
+const readyPhotos=DINPhotoCutouts.readyPhotoAssets(typeof PartPhotos==='undefined'?[]:PartPhotos),photos=DINPhotoPicker.photoIndex(readyPhotos);
 const brands=[...new Set([...photos.brands.map(([b])=>b),...modelParts.map(p=>p.brand)])];
 const displayBrand=(p=project())=>p.photoBrand??photos.best;
 const photoOptions=()=>[['Χωρίς φωτογραφίες μάρκας',''],...brands.map(b=>{const n=photos.brands.find(([name])=>name===b)?.[1];return [b+(n?' · '+n+(n===1?' φωτογραφία':' φωτογραφίες'):''),b];})];
@@ -79,7 +79,7 @@ function choosePhoto(d,p=project()){
  return photos.lookup({brand,code:DINPhotoPicker.familyCode(d.type,d.w),model:factoryModel,representative:!factoryModel,fallback:!p.brandUniform&&!factoryBrand&&d.photoBrand===undefined});
 }
 const photoLinks=new Set();
-for(const p of (typeof PartPhotos==='undefined'?[]:PartPhotos)){
+for(const p of readyPhotos){
  if(photoLinks.has(p.src))continue;photoLinks.add(p.src);
  const li=node('li'),source=node('a',p.brand+' · '+p.credit),license=node('a',p.license);
  source.href=p.source;license.href=p.licenseUrl;
@@ -91,7 +91,8 @@ const faceCache=new Map();
 function partFace(d,board=false,p=project()){
  const photo=choosePhoto(d,p);
  if(photo){
-  const n=node('span',undefined,'partFace'), img=node('img');
+  const n=node('span',undefined,'partFace photoCutout'), img=node('img'),mask=DINPhotoCutouts.cutoutFor(photo.src);
+  img.style.clipPath=mask.path;img.style.setProperty('--straighten',mask.rotate+'deg');
   img.alt='';img.src=photo.src;img.loading='lazy';img.decoding='async';n.title=(photo.exact?'Φωτογραφία μοντέλου':'Ενδεικτική φωτογραφία σειράς')+' · '+photo.brand;
   img.onerror=()=>n.replaceWith(partIllustration(d,board));n.append(img);return n;
  }

@@ -203,3 +203,14 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 @media(max-width:899px){.barBay{max-width:min(75vw,760px)}}
 
 .lib>label.brandToggle{display:flex;align-items:center;gap:.45rem;font-size:.81rem}
+
+/* Only the silhouette should cover the board, not the photograph's rectangle. */
+.partFace.photoCutout img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;transform:rotate(var(--straighten,0deg))}
+.partFace.photoCutout{filter:drop-shadow(0 1px 1px #18283a55)}
+.visualTile .partFace{height:66px}
+.railgrid>.visualDevice:has(.photoCutout),.railgrid>.visualDevice[data-family]:has(.photoCutout){border-color:transparent;background:transparent;box-shadow:none}
+.railgrid>.visualDevice:has(.photoCutout):hover{background:#e2edfa50;border-color:#7899bf}
+.railgrid>.visualDevice .partFace.photoCutout{inset:1px 1px 12px;background:transparent}
+.railgrid>.visualDevice:has(.photoCutout) .deviceCaption{bottom:0;background:#fff8df;border:1px solid #e6d9aa}
+.visualTile .photoCutout{position:relative}
+.partFace.photoCutout img{position:absolute;inset:0;margin:auto}

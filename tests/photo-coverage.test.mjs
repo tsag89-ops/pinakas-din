@@ -30,3 +30,20 @@ test('mixed view borrows a labeled family photo, never assigns another model a p
  assert.equal(index.lookup({brand:c.brand,code:'RCBO',model:c.model,representative:false}).exact,true);
  assert.equal(index.lookup({brand:c.brand,code:'RCBO',model:'A9D32620',representative:false}),null);
 });
+
+test('only clean, traced photo silhouettes can be displayed on the live board',async()=>{
+ const {cutoutFor,readyPhotoAssets}=await import('../docs/photo-cutouts.mjs');
+ const supported=readyPhotoAssets(entries), usable=photoIndex(supported);
+ assert.equal(new Set(supported.map(x=>x.src)).size,14);
+ assert.deepEqual(usable.brands[0],['Schneider Electric',6]);
+ assert.equal(cutoutFor('./photos/meanwell-mdr60.webp'),null);
+ assert.equal(cutoutFor('./photos/abb-terminal.webp'),null);
+ assert.equal(cutoutFor('./photos/../foo.webp'),null);
+ for(const p of supported){
+  const mask=cutoutFor(p.src);
+  assert.match(mask.path,/^polygon\((?:\d+(?:\.\d+)?% \d+(?:\.\d+)?%,)*(?:\d+(?:\.\d+)?% \d+(?:\.\d+)?%)\)$/);
+ }
+ assert.equal(usable.lookup({brand:'Schneider Electric',code:'RCBO',model:'A9D31620',representative:false}).exact,true);
+ const app=read('docs/app.js').toString();
+ assert.match(app,/img\.style\.clipPath=mask\.path/);
+});

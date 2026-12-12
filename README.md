@@ -32,3 +32,6 @@ New wires default to **Αυτόματο**. The project display palette uses decl
 Use the cabinet preset or set up to 12 DIN rails with up to 72 module slots each. These are drawing capacities, not physical enclosure clearances or thermal limits. Existing COM and PE bars move into an independent terminal bay without changing IDs or wiring. Add independent COM, N and PE bars from that bay. Layout-only converter, smart-home and industrial templates have indicative terminals and sizes; match the manufacturer's actual documentation. The AC → DC calculator estimates power/energy from chosen efficiency and power factor; it does not simulate switching or a connected converter.
 
 Photos are stored with their attribution and reuse terms in `docs/photos/`. Photos marked representative illustrate a family rather than an exact SKU. The appearance brand does not change model, terminals, ratings or wire connections. Unknown photos fall back to original vector artwork.
+
+## Release verification
+For each UI change, capture actual screenshots from the changed flow in the running app (preferably the GitHub Pages deployment) and share them with the owner. For cutout changes, check both the catalog tiles and mounted parts. Do not use mockups as evidence.

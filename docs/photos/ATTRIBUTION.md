@@ -22,3 +22,5 @@ Cropped, resized and converted to WebP from the sources below. Each photo crop r
 | [sch-c60h-ta25.webp](sch-c60h-ta25.webp) | SweetWood | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tarifschalter_1x%28Schneider_C60H-TA25_3P_MGNTA253EP%29_000.jpg) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [ge-dg63.webp](ge-dg63.webp) | Dmitry G | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:GE_3-pole_circuit_breaker_B16.JPG) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | [chint-nb1.webp](chint-nb1.webp) | Dmitry G | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Chint_circuit_breakers.JPG) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+
+The catalog and rail views apply hand-traced outline masks and slight orientation corrections where needed. These are non-generative display treatments of the original credited photos. Photos with obscured parts, excessive perspective, or multiple components that cannot be isolated cleanly are not displayed in the editor.

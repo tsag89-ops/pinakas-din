@@ -1,3 +1,5 @@
+import * as DINPhotoCutouts from './photo-cutouts.mjs';
+globalThis.DINPhotoCutouts=DINPhotoCutouts;
 import * as DINPhotoPicker from './photo-picker.mjs?v=photos2';
 globalThis.DINPhotoPicker=DINPhotoPicker;
 import {mountConverter} from './converter.mjs';
@@ -11,5 +13,5 @@ globalThis.DINEnergy=DINEnergy;
 import * as DINSimulation from './sim.mjs?v=panel1';
 globalThis.DINSimulation=DINSimulation;
 const script=document.createElement('script');
-script.src='./app.js?v=photos2';
+script.src='./app.js?v=cutouts1';
 document.head.append(script);
