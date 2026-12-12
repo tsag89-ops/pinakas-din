@@ -7,5 +7,5 @@ globalThis.DINEnergy=DINEnergy;
 import * as DINSimulation from './sim.mjs?v=bars1';
 globalThis.DINSimulation=DINSimulation;
 const script=document.createElement('script');
-script.src='./app.js?v=bars1';
+script.src='./app.js?v=colors1';
 document.head.append(script);

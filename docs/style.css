@@ -172,3 +172,8 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 #catalogTarget{padding:.45rem .5rem;background:#edf5ff;border-radius:7px;margin:.45rem 0}
 #rails button.slot.slotPicked{background:#dcecff;color:#093b88;outline:2px solid #285fbf;outline-offset:-2px;font-weight:800}
 .terminalButton.busTerminal{min-width:20px;min-height:22px;border-width:1px;font-size:.57rem;padding:0 2px}
+.wireLegend{margin:.5rem 0;color:var(--muted);font-size:.875rem}
+.wireLegend summary{cursor:pointer;color:var(--accent-dark)}
+.swatch[data-color]{background:var(--swatch);border:1px solid #8797a7}
+.swatch[data-color=earth]{background:repeating-linear-gradient(45deg,#167342 0 4px,#f9d633 4px 8px)}
+.swatch[data-color=unassigned]{background:repeating-linear-gradient(90deg,#657c92 0 3px,transparent 3px 6px)}

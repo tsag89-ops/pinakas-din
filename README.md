@@ -24,3 +24,6 @@ The lightweight workbench keeps the same storage key and backup format as the fi
 Tap a numbered slot, open **+ Εξάρτημα**, then choose a part. If the full width does not fit, the editor leaves the design unchanged and keeps the selected target. Clear the selection to return to automatic placement; dragging still uses the drop position.
 
 The templates include a six-terminal **Κοινή μπάρα** and **Μπάρα γείωσης PE**. Only terminals on the same bar are joined internally. The common bar is unassigned (not automatically neutral), and the PE bar does not create an earth connection in the virtual solver. This is a layout and connectivity model, not an earthing design or electrical safety check.
+
+## Wire colors
+New wires default to **Αυτόματο**. The project display palette uses declared AC roles and recognized virtual source terminals, including continuity through each bar. Untyped or conflicting nets are dashed rather than guessed. Existing manual colors stay unchanged; the wiring check notes a mismatch with the drawing palette if a net has a definite role. The virtual DC red/black palette is a simulator convention, not a physical wiring specification.

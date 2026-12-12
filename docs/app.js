@@ -123,7 +123,15 @@ function renderRails(p){
 function materialRows(p){return M.materials(p).map(d=>{const tr=node('tr');for(const s of [d.n,typeName(d),d.w,d.note||'—'])tr.append(node('td',s));return tr;});}
 const svgNS='http://www.w3.org/2000/svg';
 function sv(tag,attr,content){const a=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attr))a.setAttribute(k,v);if(content)a.textContent=content;return a}
-function wireStroke(parent,d,l,extra={}){parent.append(sv('path',{d,fill:'none',stroke:'#60728e',opacity:.36,'stroke-width':5,'stroke-linejoin':'round',...extra}),sv('path',{d,fill:'none',stroke:M.color[l.color],'stroke-width':3,'stroke-linejoin':'round',...extra}));if(l.color==='earth')parent.append(sv('path',{d,fill:'none',stroke:'#f9d633','stroke-width':2,'stroke-dasharray':'7 7',...extra}));}
+const colorChoice=()=>{const v=$('color').value;return v==='auto'?{color:'gray',autoColor:true}:{color:v};};
+const visualWire=(l,colors)=>({...l,color:colors.get(l)?.color??l.color});
+function wireStroke(parent,d,l,extra={}){
+ const shade=M.color[l.color],dash=l.color==='unassigned'?{'stroke-dasharray':'5 5'}:{};
+ parent.append(sv('path',{d,fill:'none',stroke:'#60728e',opacity:.36,'stroke-width':5,'stroke-linejoin':'round',...dash,...extra}),
+ sv('path',{d,fill:'none',stroke:shade,'stroke-width':3,'stroke-linejoin':'round','data-wire-color':l.color,...dash,...extra}));
+ if(l.color==='earth')parent.append(sv('path',{d,fill:'none',stroke:'#f9d633','stroke-width':2,'stroke-dasharray':'7 7',...extra}));
+}
+
 function ports(d,p){const virtual=DINSimulation.types[d.type];if(virtual)return virtual.ports;const names=new Set(['T1','T2']);for(const l of p.links){if(l.a===d.id&&l.portA)names.add(l.portA);if(l.b===d.id&&l.portB)names.add(l.portB);}return [...names].slice(0,8);}
 function anchors(p,rails){
  const root=rails.getBoundingClientRect(), map=new Map();
@@ -140,13 +148,13 @@ function anchors(p,rails){
  }return {root,map};
 }
 const physicalPair=(a,pa,b,pb)=>JSON.stringify([JSON.stringify([a,WireCheck.norm(pa)]),JSON.stringify([b,WireCheck.norm(pb)])].sort());
-function duplicateWire(w,l){return w.color===l.color&&w.label===l.label&&physicalPair(w.a,w.portA,w.b,w.portB)===physicalPair(l.a,l.portA,l.b,l.portB);}
+function duplicateWire(w,l){return w.color===l.color&&!!w.autoColor===!!l.autoColor&&w.label===l.label&&physicalPair(w.a,w.portA,w.b,w.portB)===physicalPair(l.a,l.portA,l.b,l.portB);}
 function clickTerminal(id,t){
  const p=project(),d=p.devices.find(d=>d.id===id);if(!d)return;
  if(!wireStart){wireStart={id,t};message('Επιλέχθηκε '+d.label+' / '+t+'. Πάτησε τον δεύτερο ακροδέκτη.');renderRails(p);return;}
  const a=wireStart;wireStart=null;
  if(a.id===id&&WireCheck.norm(a.t)===WireCheck.norm(t)){renderRails(p);message('Ακυρώθηκε η επιλογή ακροδέκτη.');return;}
- const l={id:M.id(),a:a.id,b:id,portA:a.t,portB:t,roleA:'',roleB:'',color:$('color').value,label:$('wireLabel').value};
+ const l={id:M.id(),a:a.id,b:id,portA:a.t,portB:t,roleA:'',roleB:'',...colorChoice(),label:$('wireLabel').value};
  if(p.links.some(w=>duplicateWire(w,l))){renderRails(p);message('Αυτό το καλώδιο υπάρχει ήδη.');return;}
  if(!M.valid({...p,links:[...p.links,l]})){renderRails(p);message('Η σύνδεση δεν χωράει στο τρέχον έργο.');return;}
  change(p=>p.links.push(l));$('wireLabel').value='';message('Το καλώδιο προστέθηκε. Πάτησε άλλο ζεύγος ή κλείσε τη λειτουργία σύνδεσης.');
@@ -158,11 +166,12 @@ function terminalButtons(p,rails){
 }
 function boardWires(p,rails){
  const {root,map}=anchors(p,rails),width=Math.ceil(root.width),height=Math.ceil(root.height), layer=sv('svg',{width,height,viewBox:'0 0 '+width+' '+height,class:'wireOverlay','aria-hidden':'true'});
+ const colors=WireCheck.check(p.devices,p.links).colors;
  const at=(d,t)=>map.get(JSON.stringify([d,WireCheck.norm(t)]))??map.get(JSON.stringify([d,'']));
  p.links.forEach((l,i)=>{const a=at(l.a,l.portA),b=at(l.b,l.portB);if(!a||!b)return;const lane=Math.min(height-8,Math.max(a.y,b.y)+7+(i%5)*3);
   const same=l.a===l.b||Math.abs(a.x-b.x)<2, offset=13+(i%4)*4, right=Math.max(a.x,b.x)+offset,jog=right<width-3?right:Math.max(3,Math.min(a.x,b.x)-offset);
   const path=same?'M'+a.x+' '+a.y+' H'+jog+' V'+(Math.abs(a.y-b.y)<2?lane:b.y)+(Math.abs(a.y-b.y)<2?' H'+b.x+' V'+b.y:' H'+b.x):'M'+a.x+' '+a.y+' V'+lane+' H'+b.x+' V'+b.y;
-  wireStroke(layer,path,l,same?{'data-jumper':'true'}:{});
+  wireStroke(layer,path,visualWire(l,colors),same?{'data-jumper':'true'}:{});
  });
  return layer;
 }
@@ -173,13 +182,13 @@ function diagram(p){
  if(!layout.ordered.length){svg.append(sv('text',{x:14,y:30},'Δεν υπάρχουν εξαρτήματα.'));return svg;}
  const ctx=new Map(layout.ordered.map(d=>{const x=layout.pos.get(d.id);return [d.id,{x:20+x.depth*cw,y:18+x.row*rh,d}];}));
  const color={power:'#036c79',protection:'#4359a6',control:'#274779',terminal:'#60728e'};
- const offsets=new Map();
+ const offsets=new Map(),colors=WireCheck.check(p.devices,p.links).colors;
  function anchor(id,t,which){const n=ctx.get(id),key=JSON.stringify([id,which,WireCheck.norm(t)]);if(!offsets.has(key)){const used=[...offsets.keys()].filter(k=>k.startsWith(JSON.stringify([id,which]).slice(0,-1)+',')).length;offsets.set(key,Math.min(used,3)*5);}return {x:n.x+(which==='out'?nw:0),y:n.y+10+offsets.get(key)};}
- layout.edges.forEach((l,i)=>{const a=ctx.get(l.a),b=ctx.get(l.b);if(l.a===l.b){const x=a.x+31,y=a.y+nh,lane=y+17+((i%3)*5);wireStroke(svg,'M'+x+' '+y+' V'+lane+' H'+(x+45)+' V'+y,l,{'data-jumper':'true'});return;}
+ layout.edges.forEach((l,i)=>{const a=ctx.get(l.a),b=ctx.get(l.b);if(l.a===l.b){const x=a.x+31,y=a.y+nh,lane=y+17+((i%3)*5);wireStroke(svg,'M'+x+' '+y+' V'+lane+' H'+(x+45)+' V'+y,visualWire(l,colors),{'data-jumper':'true'});return;}
   const forward=a.x<=b.x, u=anchor(l.a,l.portA,forward?'out':'in'),v=anchor(l.b,l.portB,forward?'in':'out');
   const mid=a.x===b.x?Math.max(a.x,b.x)+nw+17+(i%6)*4:(u.x+v.x)/2+(i%7-3)*3;
   const d=a.x===b.x?'M'+(a.x+nw)+' '+u.y+' H'+mid+' V'+v.y+' H'+(b.x+nw):'M'+u.x+' '+u.y+' H'+mid+' V'+v.y+' H'+v.x;
-  wireStroke(svg,d,l);
+  wireStroke(svg,d,visualWire(l,colors));
  });
  for(const {x,y,d} of ctx.values()){
   const family=DINSimulation.types[d.type]&&d.type.match(/^SIM (SRC|AC|3PH)$/)?'power':allParts.find(p=>p.code===d.type)?.family;
@@ -187,7 +196,7 @@ function diagram(p){
  }
  return svg;
 }
-function linkText(p,l){const a=p.devices.find(d=>d.id===l.a),b=p.devices.find(d=>d.id===l.b),end=(d,port,role)=>d.label+(port?' / '+port:'')+(role?' ['+role+']':'');return end(a,l.portA,l.roleA)+' ↔ '+end(b,l.portB,l.roleB)+(l.label?' · '+l.label:'');}
+function linkText(p,l,colors){const a=p.devices.find(d=>d.id===l.a),b=p.devices.find(d=>d.id===l.b),end=(d,port,role)=>d.label+(port?' / '+port:'')+(role?' ['+role+']':'');return end(a,l.portA,l.roleA)+' ↔ '+end(b,l.portB,l.roleB)+(l.label?' · '+l.label:'')+(l.autoColor?' · '+(colors?.get(l)?.conflict?'σύγκρουση ρόλων':colors?.get(l)?.role??'άγνωστος ρόλος'):'');}
 $('checkWires').onclick=()=>{const p=project(),res=WireCheck.check(p.devices,p.links),div=$('checkResult');const faults=res.findings.filter(f=>f.level==='error').length;const summary=!res.linkCount?'Δεν υπάρχουν αγωγοί προς έλεγχο.':faults?faults+' πιθανές συγκρούσεις στο σχέδιο.':res.findings.length?'Δεν εντοπίστηκαν συγκρούσεις στα δηλωμένα σημεία. Έλεγξε τις εκκρεμότητες.':'Δεν εντοπίστηκαν συγκρούσεις στο καταχωρισμένο μοντέλο.';
  div.replaceChildren(node('h3',summary));if(res.findings.length){const list=node('ul');for(const f of res.findings){const li=node('li',f.text);li.dataset.level=f.level;list.append(li);}div.append(list);}};
 function refreshPaths(p){
@@ -222,8 +231,9 @@ function render(){
  if(d){$('deviceLabel').value=d.label;$('deviceNote').value=d.note;$('deviceWidth').value=d.w;$('move').textContent=move?'Ακύρωση μετακίνησης':'Μετακίνηση';}
  renderRails(p);refreshPaths(p);renderSimControls(p);displaySimulation();
  const opts=p.devices.map(d=>[d.label+' · Ρ'+(d.r+1)+'/'+(d.s+1),d.id]);const prevTo=$('to').value;selectFill('from',opts,$('from').value);selectFill('to',opts,prevTo||opts[1]?.[1]);$('linkForm').querySelector('button').disabled=!p.devices.length;renderEndpointPickers(p);
+ const colors=WireCheck.check(p.devices,p.links).colors;
  const list=$('linkList');list.replaceChildren();if(!p.links.length)list.append(node('li','Δεν έχεις προσθέσει συνδέσεις.'));
- for(const l of p.links){const a=p.devices.find(d=>d.id===l.a), b=p.devices.find(d=>d.id===l.b), n=node('li'), sw=node('span',undefined,'swatch');sw.style.background=M.color[l.color];const del=node('button','Αφαίρεση'), edit=node('button','Επεξεργασία');edit.onclick=()=>beginWireEdit(l);del.onclick=()=>change(p=>{p.links=p.links.filter(x=>x.id!==l.id)});n.append(sw,document.createTextNode(linkText(p,l)),edit,del);list.append(n);}
+ for(const l of p.links){const a=p.devices.find(d=>d.id===l.a), b=p.devices.find(d=>d.id===l.b), n=node('li'), sw=node('span',undefined,'swatch');const resolved=colors.get(l)?.color??l.color;sw.dataset.color=resolved;sw.style.setProperty('--swatch',M.color[resolved]);const del=node('button','Αφαίρεση'), edit=node('button','Επεξεργασία');edit.onclick=()=>beginWireEdit(l);del.onclick=()=>change(p=>{p.links=p.links.filter(x=>x.id!==l.id)});n.append(sw,document.createTextNode(linkText(p,l,colors)),edit,del);list.append(n);}
  $('graph').replaceChildren(diagram(p));$('exportDiagram').disabled=!p.devices.length;$('items').replaceChildren(...materialRows(p));
  $('logoPreview').hidden=!p.logo;$('clearLogo').hidden=!p.logo;if(p.logo)$('logoPreview').src=p.logo;else $('logoPreview').removeAttribute('src');
  energyUI.render();
@@ -247,7 +257,7 @@ $('deviceNote').onchange=e=>change(p=>{const d=p.devices.find(d=>d.id===selected
 $('deviceWidth').onchange=e=>{const d=project().devices.find(d=>d.id===selected),w=Number(e.target.value);if(d&&DINBus.get(d.type)&&w<3){e.target.value=d.w;message('Η μπάρα χρειάζεται τουλάχιστον 3 θέσεις στο σχέδιο.');return;}if(!d||!M.fits(project(),d.r,d.s,w,d.id)){if(d)e.target.value=d.w;message('Το νέο πλάτος δεν χωράει.');return;}change(()=>{d.w=w});};
 $('move').onclick=()=>{move=!move;render();};$('remove').onclick=()=>{if(project().links.some(l=>l.a===selected||l.b===selected)&&!confirm('Θα αφαιρεθούν και οι συνδέσεις του εξαρτήματος. Συνέχεια;'))return;const id=selected;selected='';move=false;change(p=>{p.devices=p.devices.filter(d=>d.id!==id);if(p.simSettings){for(const k of simKeys)if(p.simSettings[k])delete p.simSettings[k][id];}for(const k of simKeys)delete simCtl[k][id];p.links=p.links.filter(l=>l.a!==id&&l.b!==id);});};
 let wireEdit=null;
-function beginWireEdit(l){wireEdit={project:project().id,id:l.id};for(const [f,v] of Object.entries({from:l.a,to:l.b,color:l.color,wireLabel:l.label,portA:l.portA,portB:l.portB,roleA:l.roleA,roleB:l.roleB}))$(f).value=v??'';renderEndpointPickers(project());$('linkForm').querySelector('button').textContent='Αποθήκευση σύνδεσης';$('linkForm').scrollIntoView({block:'nearest'});message('Επεξεργασία υπάρχοντος καλωδίου.');}
+function beginWireEdit(l){wireEdit={project:project().id,id:l.id};for(const [f,v] of Object.entries({from:l.a,to:l.b,color:l.autoColor?'auto':l.color,wireLabel:l.label,portA:l.portA,portB:l.portB,roleA:l.roleA,roleB:l.roleB}))$(f).value=v??'';renderEndpointPickers(project());$('linkForm').querySelector('button').textContent='Αποθήκευση σύνδεσης';$('linkForm').scrollIntoView({block:'nearest'});message('Επεξεργασία υπάρχοντος καλωδίου.');}
 $('simDcLoad').onclick=()=>{
  const p=M.empty('Εικονικό DC · 24 V με φορτίο'),v=M.id(),d=M.id();
  p.devices=[{id:v,type:'SIM SRC',label:'V1',note:'',r:0,s:0,w:2},{id:d,type:'SIM LOAD',label:'R1',note:'',r:0,s:4,w:2}];
@@ -328,7 +338,7 @@ $('simReset').onclick=()=>{simCtl.tripped=[];displaySimulation();};
 function saveSimSettings(p){const v=$('simVolts'),f=$('simHz');if(!v.checkValidity()||!v.value||!f.checkValidity()||!f.value)return;const ok=new Set(p.devices.map(d=>d.id));const active=o=>Object.fromEntries(Object.entries(o).filter(([id])=>ok.has(id)));p.simSettings={volts:Number(v.value),hz:Number(f.value),hours:$('simHours').value!==''&&$('simHours').checkValidity()?$('simHours').valueAsNumber:(p.simSettings?.hours??4)};for(const k of simKeys)p.simSettings[k]=active(simCtl[k]);save();}
 $('simHours').onchange=$('simVolts').onchange=$('simHz').onchange=()=>{saveSimSettings(project());displaySimulation();};
 $('linkForm').onsubmit=e=>{
- e.preventDefault();const p=project(),a=$('from').value,b=$('to').value,color=$('color').value,label=$('wireLabel').value,portA=$('portA').value.trim(),portB=$('portB').value.trim(),roleA=$('roleA').value,roleB=$('roleB').value,edit=wireEdit?.project===p.id?wireEdit.id:null,n={id:edit??M.id(),a,b,color,label,portA,portB,roleA,roleB};
+ e.preventDefault();const p=project(),a=$('from').value,b=$('to').value,label=$('wireLabel').value,portA=$('portA').value.trim(),portB=$('portB').value.trim(),roleA=$('roleA').value,roleB=$('roleB').value,edit=wireEdit?.project===p.id?wireEdit.id:null,n={id:edit??M.id(),a,b,...colorChoice(),label,portA,portB,roleA,roleB};
  for(const [id,port] of [[a,portA],[b,portB]]){const bar=DINBus.get(p.devices.find(d=>d.id===id)?.type);if(bar&&!bar.ports.includes(WireCheck.norm(port))){message('Στη μπάρα διάλεξε ακροδέκτη T1 έως T6.');return;}}
  const others=p.links.filter(l=>l.id!==edit);if(!M.valid({...p,links:[...others,n]})){message(p.links.length>=300?'Μέγιστο: 300 συνδέσεις ανά έργο.':'Διάλεξε διαφορετικά εξαρτήματα ή δύο διαφορετικούς ακροδέκτες.');return;}
  if(others.some(l=>duplicateWire(l,n))){message('Αυτή η σύνδεση υπάρχει ήδη.');return;}
@@ -346,7 +356,7 @@ $('restore').onclick=()=>$('upload').click();
 $('upload').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>6*1024*1024)throw Error();const x=JSON.parse(await f.text());if(x.format!=='pinakas-din'||x.version!==1||!Array.isArray(x.projects)||!x.projects.length||!x.projects.every(M.valid))throw Error();const old=clone(state);const copies=x.projects.map(M.copyWithNewId);state.projects.push(...copies);state.active=copies[0].id;if(!save()){state=old;render();return;}selected='';move=false;history.reset();render();message('Εισήχθησαν '+copies.length+' έργα χωρίς αντικατάσταση.');}catch{message('Μη έγκυρο αντίγραφο. Τα έργα σου δεν άλλαξαν.');}};
 $('print').onclick=()=>{const p=project(), page=$('printPage'),top=node('div',undefined,'printHeader');top.append(node('h1',p.name||'Πίνακας DIN'));if(p.logo){const im=node('img');im.src=p.logo;im.alt='Λογότυπο';top.append(im);}page.replaceChildren(top,node('p','Σχέδιο τεκμηρίωσης · Δεν αποτελεί οδηγία εγκατάστασης.'),node('h2','Διάταξη ραγών'));
  for(let r=0;r<p.rows;r++){const box=node('div',undefined,'printRails'),g=node('div',undefined,'printRail');g.style.gridTemplateColumns='repeat('+p.width+',minmax(0,1fr))';for(const d of p.devices.filter(d=>d.r===r)){const n=node('div',d.type+' · '+d.label,'printPart');n.style.gridColumn=(d.s+1)+' / span '+d.w;n.style.gridRow='1';g.append(n);}box.append(node('strong','Ράγα '+(r+1)+' · '+p.width+' θέσεις'),g);page.append(box);}
- page.append(node('h2','Απλοποιημένο μονογραμμικό'),...(p.devices.length<=42?[diagram(p)]:[node('p','Ο πλήρης πίνακας συνδέσεων ακολουθεί· το μεγάλο διάγραμμα προβάλλεται στο έργο.')]),node('h2','Συνδέσεις / ακροδέκτες'));const lc=node('ol');for(const l of p.links)lc.append(node('li',linkText(p,l)));page.append(lc,node('h2','Κατάλογος υλικών'));const t=node('table'),h=node('tr');for(const s of ['Ποσ.','Είδος','Θέσεις','Κωδικός / σημείωση'])h.append(node('th',s));t.append(h,...materialRows(p));page.append(t,node('h2','Σημειώσεις'),node('p',p.notes||'—','printNotes'));const report=energyUI.report();if(report)page.append(report);window.print();};
+ page.append(node('h2','Απλοποιημένο μονογραμμικό'),...(p.devices.length<=42?[diagram(p)]:[node('p','Ο πλήρης πίνακας συνδέσεων ακολουθεί· το μεγάλο διάγραμμα προβάλλεται στο έργο.')]),node('h2','Συνδέσεις / ακροδέκτες'));const lc=node('ol'),colors=WireCheck.check(p.devices,p.links).colors;for(const l of p.links)lc.append(node('li',linkText(p,l,colors)));page.append(lc,node('h2','Κατάλογος υλικών'));const t=node('table'),h=node('tr');for(const s of ['Ποσ.','Είδος','Θέσεις','Κωδικός / σημείωση'])h.append(node('th',s));t.append(h,...materialRows(p));page.append(t,node('h2','Σημειώσεις'),node('p',p.notes||'—','printNotes'));const report=energyUI.report();if(report)page.append(report);window.print();};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(!installEvent)return;await installEvent.prompt();installEvent=null;$('install').hidden=true;};
 const energyUI=DINEnergy.attachEnergy(project,save,downloadFile,c=>{

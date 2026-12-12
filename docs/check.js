@@ -1,5 +1,6 @@
 (function(root,factory){const v=factory(typeof module==='object'?require('./bus.js'):root.DINBus);if(typeof module==='object')module.exports=v;else root.WireCheck=v})(globalThis,(bus)=>{
  const roles=['','L1','L2','L3','N','PE'];
+ const palette=Object.freeze({L1:'brown',L2:'black',L3:'gray',N:'blue',PE:'earth','DC +':'red','DC −':'black'});
  const norm=v=>String(v??'').trim().normalize('NFC').toUpperCase().replace(/^[-–]$/,'−');
  function check(devices,links){
   const ds=new Map(devices.map(d=>[d.id,d.label||d.type])), parent=new Map(), terminal=new Map(), edges=new Set(), findings=[], seen=new Set();let unknown=0;
@@ -15,7 +16,7 @@
    if(inferred)terminal.get(k).roles.add(inferred);
    return k;
   }
-  const firstBarEndpoint=new Map();
+  const firstBarEndpoint=new Map(),linkEnds=new Map();
   links.forEach((l,i)=>{
    if(!ds.has(l.a)||!ds.has(l.b)){findings.push({level:'error',text:'Σύνδεση '+(i+1)+': λείπει εξάρτημα.'});return}
    for(const [id,port] of [[l.a,l.portA],[l.b,l.portB]]){
@@ -25,7 +26,7 @@
    const a=endpoint(l.a,l.portA,l.roleA,'a'+i),b=endpoint(l.b,l.portB,l.roleB,'b'+i);
    if(a===b)findings.push({level:'review',text:'Σύνδεση '+(i+1)+': ίδιος ακροδέκτης στα δύο άκρα.'});
    const pair=JSON.stringify([a,b].sort());if(edges.has(pair))findings.push({level:'review',text:'Σύνδεση '+(i+1)+': δεύτερος αγωγός στο ίδιο ζεύγος ακροδεκτών.'});edges.add(pair);
-   parent.set(find(a),find(b));
+   linkEnds.set(l,a);parent.set(find(a),find(b));
    for(const [id,k] of [[l.a,a],[l.b,b]])if(bus.get(types.get(id))){
     const old=firstBarEndpoint.get(id);if(old!==undefined)parent.set(find(k),find(old));else firstBarEndpoint.set(id,k);
    }
@@ -42,7 +43,14 @@
   if(unknown)findings.push({level:'review',text:unknown+' άκρα χωρίς ετικέτα ακροδέκτη. Δεν θεωρήθηκαν συνδεδεμένα μεταξύ τους μέσα στο εξάρτημα.'});
   if(untyped)findings.push({level:'review',text:untyped+' δίκτυα χωρίς δηλωμένο L1/L2/L3/N/PE. Δεν αξιολογήθηκαν για σύγκρουση δυναμικού.'});
   const idle=devices.filter(d=>!seen.has(d.id));if(idle.length)findings.push({level:'review',text:idle.length+' εξαρτήματα χωρίς καταχωρισμένο καλώδιο. Μπορεί να είναι σκόπιμο.'});
-  return {findings,unknown,untyped,netCount:nets.size,linkCount:links.length};
+  const colors=new Map();
+  for(const l of links){
+   const key=linkEnds.get(l), roles=key===undefined?null:nets.get(find(key))?.roles;
+   const role=roles?.size===1?[...roles][0]:null, expected=role?palette[role]:null;
+   colors.set(l,{color:l.autoColor?(expected??'unassigned'):l.color,role,conflict:(roles?.size??0)>1});
+   if(!l.autoColor&&expected&&l.color!==expected)findings.push({level:'review',text:'Χειροκίνητο χρώμα διαφορετικό από την παλέτα σχεδίου · '+role+' · '+ds.get(l.a)+' ↔ '+ds.get(l.b)+'.'});
+  }
+  return {findings,unknown,untyped,netCount:nets.size,linkCount:links.length,colors};
  }
  function path(devices,links,a,b){
   if(!a||!b||a===b)return null;

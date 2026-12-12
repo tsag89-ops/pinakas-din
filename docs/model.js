@@ -1,6 +1,6 @@
 (function(root,factory){const m=factory();if(typeof module==='object')module.exports=m;else root.Model=m})(globalThis,()=>{
  const catalog=[['MCB','Μικροαυτόματος',1],['MCB 2P','Μικροαυτόματος 2P',2],['MCB 3P','Μικροαυτόματος 3P',3],['RCD','Ρελέ διαρροής',2],['RCBO','RCBO',2],['MAIN','Γενικός διακόπτης',2],['CT','Ρελέ ισχύος',3],['SPD','Απαγωγός υπέρτασης',2],['TB','Κλέμμα',1],['MTR','Όργανο μέτρησης',3],['PLC','PLC',4],['PSU','Τροφοδοτικό',3],['RELAY','Ρελέ',1],['TIMER','Χρονικό',2],['FUSE','Ασφαλειοθήκη',1]];
- const color={brown:'#864d30',black:'#19191b',gray:'#82909d',blue:'#2873ea',green:'#16954e',red:'#c22e43',earth:'#167342',white:'#ffffff'};
+ const color={brown:'#864d30',black:'#19191b',gray:'#82909d',blue:'#2873ea',green:'#16954e',red:'#c22e43',earth:'#167342',white:'#ffffff',unassigned:'#657c92'};
  const id=()=>crypto.randomUUID?.()??'id-'+Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(36)).join('-');
  const empty=(name='Νέος πίνακας')=>({id:id(),name,width:12,rows:2,devices:[],links:[],notes:'',logo:''});
  const fits=(p,r,s,w,skip)=>Number.isInteger(r)&&Number.isInteger(s)&&Number.isInteger(w)&&r>=0&&r<p.rows&&s>=0&&w>=1&&s+w<=p.width&&!p.devices.some(d=>d.id!==skip&&d.r===r&&s<d.s+d.w&&d.s<s+w);
@@ -14,7 +14,7 @@
     for(const [key,min,max] of [['limits',.01,100],['loads',1,1000000],['caps',.01,10000],['inds',.01,100000],['coils',1,600]]){const obj=c[key];if(obj===undefined&&["caps","inds","coils"].includes(key))continue;if(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.keys(obj).length>144||Object.entries(obj).some(([id,x])=>!ids.has(id)||!Number.isFinite(x)||x<min||x>max))return false;}
   }
   if(p.energy!==undefined&&!validEnergy(p.energy))return false;
-  const ls=new Set();for(const l of p.links){if(!l||!text(l.id,100)||ls.has(l.id)||!ids.has(l.a)||!ids.has(l.b)||(l.a===l.b&&(!portKey(l.portA)||!portKey(l.portB)||portKey(l.portA)===portKey(l.portB)))||!Object.hasOwn(color,l.color)||!text(l.label,80)||(l.portA!==undefined&&!text(l.portA,32))||(l.portB!==undefined&&!text(l.portB,32))||[l.roleA,l.roleB].some(x=>x!==undefined&&!["","L1","L2","L3","N","PE"].includes(x)))return false;ls.add(l.id)}return true
+  const ls=new Set();for(const l of p.links){if(!l||!text(l.id,100)||ls.has(l.id)||!ids.has(l.a)||!ids.has(l.b)||(l.a===l.b&&(!portKey(l.portA)||!portKey(l.portB)||portKey(l.portA)===portKey(l.portB)))||!Object.hasOwn(color,l.color)||(l.autoColor!==undefined&&typeof l.autoColor!=='boolean')||!text(l.label,80)||(l.portA!==undefined&&!text(l.portA,32))||(l.portB!==undefined&&!text(l.portB,32))||[l.roleA,l.roleB].some(x=>x!==undefined&&!["","L1","L2","L3","N","PE"].includes(x)))return false;ls.add(l.id)}return true
  }
  const bound=(x,min,max)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
  function validEnergy(e){
