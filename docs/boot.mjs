@@ -1,11 +1,15 @@
-import * as PartsVisual from './parts-visual.mjs?v=bars1';
+import * as DINPhotoPicker from './photo-picker.mjs';
+globalThis.DINPhotoPicker=DINPhotoPicker;
+import {mountConverter} from './converter.mjs';
+mountConverter(document.getElementById('converterForm'),document.getElementById('converterResult'));
+import * as PartsVisual from './parts-visual.mjs?v=panel1';
 globalThis.PartsVisual=PartsVisual;
 import * as DINEditor from './editor.mjs?v=bars1';
 globalThis.DINEditor=DINEditor;
 import * as DINEnergy from './energy-ui.mjs';
 globalThis.DINEnergy=DINEnergy;
-import * as DINSimulation from './sim.mjs?v=bars1';
+import * as DINSimulation from './sim.mjs?v=panel1';
 globalThis.DINSimulation=DINSimulation;
 const script=document.createElement('script');
-script.src='./app.js?v=colors1';
+script.src='./app.js?v=panel1';
 document.head.append(script);

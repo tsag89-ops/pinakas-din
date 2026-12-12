@@ -1,4 +1,4 @@
-import * as busModule from './bus.js?v=bars1';
+import * as busModule from './bus.js?v=panel1';
 const bus=busModule.default??globalThis.DINBus;
 import {analyzeCircuit} from './vendor/ocl-solver.mjs';
 import {acTypes,runAC,mag} from './ac.mjs?v=bars1';

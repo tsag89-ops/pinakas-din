@@ -177,3 +177,27 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 .swatch[data-color]{background:var(--swatch);border:1px solid #8797a7}
 .swatch[data-color=earth]{background:repeating-linear-gradient(45deg,#167342 0 4px,#f9d633 4px 8px)}
 .swatch[data-color=unassigned]{background:repeating-linear-gradient(90deg,#657c92 0 3px,transparent 3px 6px)}
+.barBay{border:1px solid #b1c2d5;border-radius:8px;padding:.42rem .55rem;margin:0 0 .7rem;width:max-content;max-width:min(100%,760px);background:#f8fbff}
+.barTop{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+.barTop button{min-height:40px;padding:.32rem .55rem}
+.barGrid{display:flex;gap:.55rem;flex-wrap:wrap}
+.barGrid:has(.visualDevice){margin-top:.35rem}
+.barGrid .visualDevice{position:relative;background:#f4f6f7;border:1px solid #8997a4;padding:0;display:block;width:178px;height:63px;text-align:center;flex:none}
+.barGrid .partFace{position:absolute;inset:0}
+.barGrid .deviceCaption{position:absolute;left:2px;right:2px;bottom:1px;margin:0;font-size:.7rem;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barGrid .visualDevice.selected{outline-offset:1px}
+@media(max-width:560px){.barGrid{gap:.35rem}.barGrid .visualDevice{width:min(155px,100%)}}
+#converterBudget{margin:.75rem 0;padding:.65rem .8rem;border:1px solid #bdcfe5;border-radius:10px;background:#f4f8ff}
+#converterBudget summary{cursor:pointer;font-weight:650}
+#converterResult{display:block;color:#174284;font-weight:650}
+.catalogPhotoSettings{display:grid;gap:.22rem}
+.catalogPhotoSettings .brandToggle{display:flex;align-items:center;gap:.4rem;font-size:.81rem}
+.brandToggle input[type=checkbox]{width:auto;margin:0}
+.photoCredits{font-size:.77rem;margin:.25rem 0 .45rem}
+.photoCredits ul{padding-left:17px}
+.partFace img{width:100%;height:100%;object-fit:contain;display:block}
+.catalogPhotoBadge{font-size:.64rem;background:#e3effa;color:#21496d;border-radius:4px;padding:2px 3px}
+.visualDevice:has(.partFace img) .deviceCaption{bottom:1px}
+.visualDevice .partFace:has(img){inset:1px 2px 13px;background:#eef2f5;border-radius:3px}
+.barBay{max-width:min(100%,760px);box-sizing:border-box}
+@media(max-width:899px){.barBay{max-width:min(75vw,760px)}}

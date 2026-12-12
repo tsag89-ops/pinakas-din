@@ -9,16 +9,19 @@ function showLibrary(open,focus=true){libraryOpen=open;document.body.classList.t
 $('openLibrary').onclick=()=>showLibrary(true);$('closeLibrary').onclick=()=>showLibrary(false);smallLayout.addEventListener('change',()=>showLibrary(libraryOpen,false));showLibrary(false,false);
 let state, storageOK=true, selected='', slotTarget=null, move=false, zoom=44, installEvent;
 try{state=JSON.parse(localStorage.getItem(key));if(!state||!Array.isArray(state.projects)||!state.projects.length||!state.projects.every(M.valid))state=null;}catch(e){storageOK=false;}
-if(!state){const p=M.empty();state={projects:[p],active:p.id};}
+if(!state){const p=M.empty();state={projects:[p],active:p.id};}else state.projects=state.projects.map(M.migrateBars);
 const project=()=>state.projects.find(p=>p.id===state.active)??state.projects[0];
 function message(s){$('message').textContent=s;}
 function storageStatus(mode){const el=$('saveState');el.dataset.state=mode;el.textContent=mode==='saved'?'Αποθηκεύτηκε σε αυτόν τον browser':mode==='error'?'Η αποθήκευση δεν είναι διαθέσιμη':'Αποθήκευση στον browser';}
 function save(){try{localStorage.setItem(key,JSON.stringify(state));storageOK=true;storageStatus('saved');return true}catch(e){storageOK=false;storageStatus('error');message('Η αποθήκευση απέτυχε. Εξήγαγε αντίγραφο τώρα.');return false}}
 function change(fn,{quiet=false}={}){const p=project(), before=clone(p);fn(p);history.push(before);const ok=save();render();if(ok&&!quiet)message('Αποθηκεύτηκε σε αυτή τη συσκευή.');}
-function create(p){slotTarget=null;state.projects.push(p);state.active=p.id;history.reset();selected='';move=false;save();render();}
+function create(p){p=M.migrateBars(p);slotTarget=null;state.projects.push(p);state.active=p.id;history.reset();selected='';move=false;save();render();}
 function option(label,value){const n=node('option',label);n.value=value;return n;}
-function typeName(d){return DINBus.get(d.type)?.name??DINSimulation.types[d.type]?.name??Profiles.find(x=>x.code===d.type)?.name??M.catalog.find(x=>x[0]===d.type)?.[1]??d.type}
+function typeName(d){return DINBus.get(d.type)?.name??DINSimulation.types[d.type]?.name??[...ExpandedParts,...Profiles].find(x=>x.code===d.type)?.name??M.catalog.find(x=>x[0]===d.type)?.[1]??d.type}
 function selectFill(id,items,prev){const n=$(id);n.replaceChildren(...items.map(([a,b])=>option(a,b)));if(items.some(x=>x[1]===prev))n.value=prev;}
+selectFill('width',M.railWidths.map(x=>[x,String(x)]));
+selectFill('rows',Array.from({length:M.maxRows},(_,i)=>[i+1,String(i+1)]));
+const devicePosition=d=>M.isOffRail(d)?'Εκτός ράγας · θέση '+(d.s+1):'Ράγα '+(d.r+1)+', θέση '+(d.s+1);
 const slotLabel=({r,s})=>'Ράγα '+(r+1)+' · Θέση '+(s+1);
 function renderSlotStatus(p){
  if(slotTarget&&(slotTarget.project!==p.id||slotTarget.r>=p.rows||slotTarget.s>=p.width))slotTarget=null;
@@ -33,30 +36,75 @@ function paintSlotButtons(){
  }
 }
 $('clearSlot').onclick=()=>{slotTarget=null;renderSlotStatus(project());paintSlotButtons();$('openLibrary').focus();};
-function addPart(type,label,w,where,note=''){
- const p=project(),target=where??slotTarget,place=DINEditor.placement(M,p,w,target);
+function addPart(type,label,w,where,note='',meta={}){
+ const p=project();
+ if(p.devices.length>=M.maxDevices){message('Μέγιστο: '+M.maxDevices+' εξαρτήματα ανά έργο.');return;}
+ if(DINBus.get(type)){
+  const s=M.barSlot(p),id=M.id();selected=id;move=false;
+  change(p=>p.devices.push({id,type,label,w,note,r:-1,s,mount:'bar'}));
+  message('Η μπάρα προστέθηκε στη ζώνη εκτός ράγας.');return id;
+ }
+ const target=where??slotTarget,place=DINEditor.placement(M,p,w,target);
  if(!place){
   const msg=target?slotLabel(target)+': δεν χωράει εκεί. Διάλεξε άλλη θέση ή μικρότερο εξάρτημα.':'Δεν υπάρχει αρκετός χώρος στη ράγα.';
   message(msg);if(slotTarget)$('catalogTarget').textContent=msg;return;
  }
- const id=M.id();selected=id;move=false;slotTarget=null;change(p=>p.devices.push({id,type,label,w,note,...place}));
+ const id=M.id();selected=id;move=false;slotTarget=null;change(p=>p.devices.push({id,type,label,w,note,...place,...meta}));
  if(target)message('Τοποθετήθηκε: '+slotLabel(place)+'.');return id;
 }
-function relocate(id,r,s){const d=project().devices.find(d=>d.id===id);if(!d||!M.fits(project(),r,s,d.w,id)){message('Η θέση δεν χωράει το εξάρτημα.');return;}move=false;change(p=>{d.r=r;d.s=s});}
+function relocate(id,r,s){const d=project().devices.find(d=>d.id===id);if(!d||M.isOffRail(d)||!M.fits(project(),r,s,d.w,id)){message('Η θέση δεν χωράει το εξάρτημα.');return;}move=false;change(p=>{d.r=r;d.s=s});}
 function slotDrag(target,r,s){target.addEventListener('dragover',e=>e.preventDefault());target.addEventListener('drop',e=>{e.preventDefault();const dev=e.dataTransfer.getData('application/x-din-device'),c=e.dataTransfer.getData('application/x-din-part'),part=partByCode.get(c);if(dev)relocate(dev,r,s);else if(part)placeCatalogPart(part,{r,s});});}
-const allParts=[...Object.entries(DINBus.bars).map(([code,x])=>({code,name:x.name,width:x.w,family:'terminal'})),...M.catalog.map(([code,name,width],i)=>({code,name,width,family:i<8||i===14?'protection':i===8?'terminal':i===9?'meter':'control'})),...Profiles,...Object.entries(DINSimulation.types).filter(([code])=>!DINBus.get(code)).map(([code,x])=>({code,name:x.name,width:x.w,family:'virtual'}))];
+const allParts=[...Object.entries(DINBus.bars).map(([code,x])=>({code,name:x.name,width:x.w,family:'terminal'})),...M.catalog.map(([code,name,width],i)=>({code,name,width,family:i<8||i===14?'protection':i===8?'terminal':i===9?'meter':'control'})),...Profiles,...ExpandedParts,...Object.entries(DINSimulation.types).filter(([code])=>!DINBus.get(code)).map(([code,x])=>({code,name:x.name,width:x.w,family:'virtual'}))];
 const modelParts=DINEnergy.catalog.map(PartsVisual.modelPart).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'el',{numeric:true}));
 const partByCode=new Map([...allParts,...modelParts].map(p=>[p.code,p]));
 Families.virtual='Προσομοίωση AC/DC';
+const photos=DINPhotoPicker.photoIndex(typeof PartPhotos==='undefined'?[]:PartPhotos);
+const brands=[...new Set([...photos.brands.map(([b])=>b),...modelParts.map(p=>p.brand)])];
+const displayBrand=(p=project())=>p.photoBrand??photos.best;
+const photoOptions=()=>[['Χωρίς φωτογραφίες μάρκας',''],...brands.map(b=>{const n=photos.brands.find(([name])=>name===b)?.[1];return [b+(n?' · '+n+' φωτογραφίες':''),b];})];
+const modelByLabel=new Map(modelParts.map(p=>[p.name,p]));
+function compatibleRefs(d,p){
+ const family=DINPhotoPicker.familyCode(d.type,d.w),brand=p.brandUniform?displayBrand(p):d.photoBrand;
+ return modelParts.filter(x=>(!brand||x.brand===brand)&&x.width===d.w&&DINPhotoPicker.familyCode(x.type,x.width)===family);
+}
+function displayReference(d){
+ const ref=[d.catalogBrand,d.catalogModel].filter(Boolean).join(' ');
+ return ref&&d.note&&d.note!==ref?ref+' · '+d.note:ref||d.note||'';
+}
+function choosePhoto(d,p=project()){
+ const old=d.note&&modelByLabel.get(d.note),factoryBrand=d.catalogBrand??old?.brand,factoryModel=d.catalogModel??old?.model;
+ const preferred=displayBrand(p);
+ const brand=p.brandUniform?preferred:(d.photoBrand??factoryBrand??preferred);
+ if(factoryBrand&&brand&&brand!==factoryBrand)return null;
+ return photos.lookup({brand,code:DINPhotoPicker.familyCode(d.type,d.w),model:factoryModel,representative:!factoryModel});
+}
+const photoLinks=new Set();
+for(const p of (typeof PartPhotos==='undefined'?[]:PartPhotos)){
+ if(photoLinks.has(p.source))continue;photoLinks.add(p.source);
+ const li=node('li'),source=node('a',p.brand+' · '+p.credit),license=node('a',p.license);
+ source.href=p.source;license.href=p.licenseUrl;
+ for(const a of [source,license]){a.target='_blank';a.rel='noopener noreferrer';}
+ li.append(source,' · ',license,p.notes?' · '+p.notes:'');$('photoCredits').append(li);
+}
+if(!photoLinks.size)$('photoCredits').closest('details').hidden=true;
 const faceCache=new Map();
-function partFace(d,board=false){
+function partFace(d,board=false,p=project()){
+ const photo=choosePhoto(d,p);
+ if(photo){
+  const n=node('span',undefined,'partFace'), img=node('img');
+  img.alt='';img.src=photo.src;img.loading='lazy';img.decoding='async';n.title=photo.exact?'Φωτογραφία μοντέλου':'Ενδεικτική φωτογραφία σειράς';
+  img.onerror=()=>n.replaceWith(partIllustration(d,board));n.append(img);return n;
+ }
+ return partIllustration(d,board);
+}
+function partIllustration(d,board=false){
  const spec=PartsVisual.faceSpec(d),k=JSON.stringify(spec), n=node('span',undefined,'partFace');
  if(!faceCache.has(k))faceCache.set(k,PartsVisual.faceMarkup(spec));
  n.innerHTML=faceCache.get(k);if(board)n.firstElementChild.setAttribute('preserveAspectRatio','none');return n;
 }
 function placeCatalogPart(part,where){
- const label=part.name.slice(0,80), note=part.brand?part.name.slice(0,100):'';
- const id=addPart(part.type??part.code,label,part.width,where,note);
+ const label=part.name.slice(0,80), note='';
+ const id=addPart(part.type??part.code,label,part.width,where,note,part.brand?{catalogBrand:part.brand,catalogModel:part.model}:{});
  if(id&&part.brand&&!where)message('Το μοντέλο τοποθετήθηκε. Επιβεβαίωσε το πραγματικό πλάτος DIN.');
  return id;
 }
@@ -68,21 +116,26 @@ function fillCatalogFilters(){
  $('partSearch').placeholder=models?'π.χ. Hager ή A9F73106':'π.χ. RCBO, PLC ή μπάρα';
  const available=new Set((models?modelParts:allParts).map(x=>x.family));
  selectFill('partGroup',[['Όλες οι κατηγορίες',''],...Object.entries(Families).filter(([v])=>available.has(v)).map(([v,k])=>[k,v])],$('partGroup').value);
- selectFill('partBrand',[['Όλες οι μάρκες',''],...[...new Set(modelParts.map(p=>p.brand))].sort().map(b=>[b,b])],$('partBrand').value);
+ const modelBrands=[...new Set(modelParts.map(p=>p.brand))].sort(),preferred=displayBrand();
+ const limit=project().brandUniform&&preferred;
+ $('partBrand').disabled=!!limit;
+ selectFill('partBrand',[['Όλες οι μάρκες',''],...modelBrands.map(b=>[b,b])],limit||$('partBrand').value);
 }
 function catalogTile(part){
- const {code,name,width,brand,model,kind}=part,n=node('button',undefined,'part visualTile'), label=node('span',undefined,'visualTileLabel');
- n.type='button';n.setAttribute('aria-label',name+' · '+width+' θέσ.');n.title=name;
- label.append(node('strong',brand?model:name),node('small',(brand?brand+' · ':'')+width+' θέσ.'));
+ const {code,name,width,brand,model,kind}=part,n=node('button',undefined,'part visualTile'),label=node('span',undefined,'visualTileLabel'), size=DINBus.get(code)?'εκτός ράγας':width+' θέσ.';
+ n.type='button';n.setAttribute('aria-label',name+' · '+size);n.title=name;
+ label.append(node('strong',brand?model:name),node('small',(brand?brand+' · ':'')+size));
  if(kind)label.append(node('small',kind));
- n.append(partFace({type:part.type??code,w:width}),label);n.draggable=true;
+ const d={type:part.type??code,w:width,catalogBrand:brand,catalogModel:model},p=choosePhoto(d);
+ if(p)label.append(node('span',p.exact?'Φωτογραφία':'Ενδεικτική φωτογραφία','catalogPhotoBadge'));
+ n.append(partFace(d),label);n.draggable=!DINBus.get(code);
  n.onclick=()=>{if(placeCatalogPart(part)&&smallLayout.matches){showLibrary(false,false);$('boardTitle').focus();}};
  n.ondragstart=e=>e.dataTransfer.setData('application/x-din-part',code);
  return n;
 }
 function renderCatalog(keep=false){
  const models=catalogMode==='model', items=models?modelParts:allParts;
- const found=PartsVisual.filterParts(items,{query:$('partSearch').value,family:$('partGroup').value,brand:models?$('partBrand').value:''});
+ const found=PartsVisual.filterParts(items,{query:$('partSearch').value,family:$('partGroup').value,brand:models?(project().brandUniform&&displayBrand()||$('partBrand').value):''});
  $('noParts').hidden=found.length!==0;
  $('partCount').textContent=found.length+' από '+items.length+(models?' μοντέλα ράγας':' πρότυπα')+(found.length>partLimit?' · '+partLimit+' εμφανίζονται':'');
  const visible=found.slice(0,partLimit), area=$('catalog');
@@ -94,12 +147,36 @@ function renderCatalog(keep=false){
  $('moreParts').hidden=found.length<=partLimit;
 }
 function resetResults(){partLimit=32;renderCatalog();}
-function setCatalogMode(mode){catalogMode=mode;fillCatalogFilters();resetResults();}
+function setCatalogMode(mode){catalogMode=mode;fillCatalogFilters();if(mode==='model'&&!$('partBrand').value&&displayBrand()&&Array.from($('partBrand').options).some(o=>o.value===displayBrand()))$('partBrand').value=displayBrand();resetResults();}
+let photoSettingsKey='';
+function refreshPhotoSettings(){
+ const p=project(),brand=displayBrand(p),sig=JSON.stringify([p.id,brand,p.brandUniform]);
+ if(sig===photoSettingsKey)return;photoSettingsKey=sig;
+ selectFill('photoBrand',photoOptions(),brand);$('brandUniform').checked=!!p.brandUniform;$('brandUniform').disabled=!brand;
+ if(catalogMode==='model'&&!p.brandUniform)$('partBrand').value='';
+ setCatalogMode(catalogMode);
+}
+$('photoBrand').onchange=e=>change(p=>{p.photoBrand=e.target.value;if(!p.photoBrand)p.brandUniform=false;});
+$('brandUniform').onchange=e=>change(p=>{p.brandUniform=e.target.checked;});
+$('devicePhotoBrand').onchange=e=>change(p=>{
+ const d=p.devices.find(d=>d.id===selected);if(!d)return;
+ if(e.target.value==='default')delete d.photoBrand;else d.photoBrand=e.target.value;
+});
 $('templateParts').onclick=()=>setCatalogMode('template');$('modelParts').onclick=()=>setCatalogMode('model');
 $('moreParts').onclick=()=>{partLimit+=32;renderCatalog(true);};
 $('clearParts').onclick=()=>{$('partSearch').value='';$('partGroup').value='';$('partBrand').value='';resetResults();$('partSearch').focus();};
 $('partSearch').oninput=resetResults;$('partGroup').onchange=resetResults;$('partBrand').onchange=resetResults;
 $('partsLibrary').addEventListener('keydown',e=>{if(e.key==='Escape'&&smallLayout.matches){e.preventDefault();showLibrary(false);}});
+$('deviceModel').onchange=e=>{
+ const p=project(),d=p.devices.find(d=>d.id===selected);if(!d)return;
+ const part=compatibleRefs(d,p).find(x=>x.code===e.target.value);
+ change(()=>{
+  const original=d.catalogBrand&&d.catalogModel?d.catalogBrand+' '+d.catalogModel:'';
+  if(original&&d.note===original)d.note='';
+  if(part){if(original&&d.label===original)d.label=part.name.slice(0,80);d.catalogBrand=part.brand;d.catalogModel=part.model;delete d.photoBrand;}
+  else{if(original&&d.label===original)d.label=typeName(d);delete d.catalogBrand;delete d.catalogModel;}
+ });
+};
 setCatalogMode('template');
 let showWires=true;let wiring=false,wireStart=null;const simBlank=()=>({switches:{},limits:{},loads:{},caps:{},inds:{},coils:{},tripped:[]});const simKeys=['limits','loads','caps','inds','coils'];let simCtl=simBlank(),simActive=false,previousProject='',latestSim=null;
 $('wires').onclick=()=>{showWires=!showWires;$('wires').setAttribute('aria-pressed',String(showWires));renderRails(project());};
@@ -109,18 +186,37 @@ for(const [title,lines] of Guides){const d=node('details',undefined,'guide'),lis
 $('access').onclick=()=>$('accessDialog').showModal();
 $('files').onclick=()=>$('projectFiles').showModal();
 for(const id of ['sampleFile','backup','restore','oneBackup','duplicateProject','deleteProject'])$(id).addEventListener('click',()=>$('projectFiles').close(),true);
+function deviceButton(d){
+ const n=node('button',undefined,'device visualDevice'+(d.id===selected?' selected':''));
+ n.dataset.id=d.id;n.dataset.family=partByCode.get(d.type)?.family??'';
+ n.setAttribute('aria-label',d.label+' · '+devicePosition(d));
+ const ref=displayReference(d);n.title=d.label+(ref&&ref!==d.label?' · '+ref:'');
+ n.append(partFace(d,true),node('strong',d.label,'deviceCaption'));n.draggable=!M.isOffRail(d);
+ n.ondragstart=e=>{if(n.draggable)e.dataTransfer.setData('application/x-din-device',d.id);};
+ n.onclick=()=>{selected=d.id;move=false;render();};return n;
+}
 function renderRails(p){
  const rails=$('rails');rails.replaceChildren();
+ const bay=node('section',undefined,'barBay'),barGrid=node('div',undefined,'barGrid'),barTitle=node('strong','Μπάρες εκτός ράγας');
+ bay.setAttribute('aria-label','Μπάρες εκτός ράγας');
+ const add=node('button','+ Μπάρα','quiet');
+ add.onclick=()=>{setCatalogMode('template');$('partGroup').value='terminal';$('partSearch').value='μπαρα';resetResults();showLibrary(true);};
+ const barTop=node('div',undefined,'barTop');barTop.append(barTitle,add);bay.append(barTop,barGrid);
+ const offRail=p.devices.filter(M.isOffRail).sort((a,b)=>a.s-b.s);
+ for(const d of offRail)barGrid.append(deviceButton(d));
+ if(!offRail.length)barGrid.append(node('span','Πρόσθεσε κοινή, ουδετέρου ή γείωσης.','muted'));
+ rails.append(bay);
  for(let r=0;r<p.rows;r++){const rail=node('section',undefined,'rail'),grid=node('div',undefined,'railgrid');rail.append(node('strong','Ράγα '+(r+1)),grid);grid.style.gridTemplateColumns='repeat('+p.width+','+zoom+'px)';
  for(let s=0;s<p.width;s++){const n=node('button',String(s+1),'slot');n.style.gridColumn=s+1;n.style.gridRow='2';n.setAttribute('aria-label','Ράγα '+(r+1)+', θέση '+(s+1));n.dataset.slot=r+':'+s;n.onclick=()=>{
   if(move&&selected){relocate(selected,r,s);return;}
   slotTarget={r,s,project:p.id};renderSlotStatus(p);paintSlotButtons();
   message(M.fits(p,r,s,1)?'Επέλεξε «+ Εξάρτημα» για τη συγκεκριμένη θέση.':'Η θέση είναι κατειλημμένη. Διάλεξε άλλη θέση.');
- };slotDrag(n,r,s);grid.append(n);if(M.fits(p,r,s,1)){const t=node('div',undefined,'slot');t.style.gridColumn=s+1;t.style.gridRow='1';slotDrag(t,r,s);grid.append(t);}}
- for(const d of p.devices.filter(d=>d.r===r)){const n=node('button',undefined,'device'+(d.id===selected?' selected':''));n.style.gridColumn=(d.s+1)+' / span '+d.w;n.title=d.label;n.dataset.id=d.id;n.dataset.family=partByCode.get(d.type)?.family??'';n.classList.add('visualDevice');n.setAttribute('aria-label',d.label+' · Ράγα '+(r+1)+', θέση '+(d.s+1));n.title=d.label+(d.note&&d.note!==d.label?' · '+d.note:'');n.append(partFace(d,true),node('strong',d.label,'deviceCaption'));n.draggable=true;n.ondragstart=e=>e.dataTransfer.setData('application/x-din-device',d.id);n.onclick=()=>{selected=d.id;move=false;render();};grid.append(n);}
+ };
+ slotDrag(n,r,s);grid.append(n);if(M.fits(p,r,s,1)){const t=node('div',undefined,'slot');t.style.gridColumn=s+1;t.style.gridRow='1';slotDrag(t,r,s);grid.append(t);}}
+ for(const d of p.devices.filter(d=>!M.isOffRail(d)&&d.r===r)){const n=deviceButton(d);n.style.gridColumn=(d.s+1)+' / span '+d.w;grid.append(n);}
  rails.append(rail);} renderSlotStatus(p);paintSlotButtons();if(showWires&&p.links.length){const over=boardWires(p,rails);rails.append(over);}if(wiring)rails.append(terminalButtons(p,rails));
 }
-function materialRows(p){return M.materials(p).map(d=>{const tr=node('tr');for(const s of [d.n,typeName(d),d.w,d.note||'—'])tr.append(node('td',s));return tr;});}
+function materialRows(p){return M.materials(p).map(d=>{const tr=node('tr');for(const s of [d.n,typeName(d),d.mount==='bar'?'Εκτός ράγας':d.w,displayReference(d)||'—'])tr.append(node('td',s));return tr;});}
 const svgNS='http://www.w3.org/2000/svg';
 function sv(tag,attr,content){const a=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attr))a.setAttribute(k,v);if(content)a.textContent=content;return a}
 const colorChoice=()=>{const v=$('color').value;return v==='auto'?{color:'gray',autoColor:true}:{color:v};};
@@ -132,10 +228,10 @@ function wireStroke(parent,d,l,extra={}){
  if(l.color==='earth')parent.append(sv('path',{d,fill:'none',stroke:'#f9d633','stroke-width':2,'stroke-dasharray':'7 7',...extra}));
 }
 
-function ports(d,p){const virtual=DINSimulation.types[d.type];if(virtual)return virtual.ports;const names=new Set(['T1','T2']);for(const l of p.links){if(l.a===d.id&&l.portA)names.add(l.portA);if(l.b===d.id&&l.portB)names.add(l.portB);}return [...names].slice(0,8);}
+function ports(d,p){const virtual=DINSimulation.types[d.type];if(virtual)return virtual.ports;const names=new Set(partByCode.get(d.type)?.ports??['T1','T2']);for(const l of p.links){if(l.a===d.id&&l.portA)names.add(l.portA);if(l.b===d.id&&l.portB)names.add(l.portB);}return [...names].slice(0,24);}
 function anchors(p,rails){
- const root=rails.getBoundingClientRect(), map=new Map();
- for(const d of p.devices){const e=[...rails.querySelectorAll('.device')].find(x=>x.dataset.id===d.id);if(!e)continue;const r=e.getBoundingClientRect(), names=ports(d,p);
+ const root=rails.getBoundingClientRect(), map=new Map(),elements=new Map(Array.from(rails.querySelectorAll('.device'),x=>[x.dataset.id,x]));
+ for(const d of p.devices){const e=elements.get(d.id);if(!e)continue;const r=e.getBoundingClientRect(), names=ports(d,p);
   for(const [i,t] of names.entries()){
    const bar=DINBus.get(d.type);if(bar){
     const x=r.left-root.x+(i+1)*r.width/(names.length+1),y=r.top-root.y+r.height*41/86;
@@ -161,7 +257,7 @@ function clickTerminal(id,t){
 }
 function terminalButtons(p,rails){
  const {map}=anchors(p,rails), overlay=node('div',undefined,'terminalLayer');
- for(const {x,y,id,t,d} of map.values()){if(!t)continue;const n=node('button',t,'terminalButton');n.style.left=x+'px';n.style.top=y+'px';n.dataset.port=t;if(DINBus.get(d.type))n.classList.add('busTerminal');n.setAttribute('aria-label',d.label+' / '+t);n.setAttribute('aria-pressed',String(wireStart?.id===id&&wireStart.t===t));n.onclick=()=>clickTerminal(id,t);overlay.append(n);}
+ for(const {x,y,id,t,d} of map.values()){if(!t)continue;if((partByCode.get(d.type)?.ports?.length??0)>8)continue;const n=node('button',t,'terminalButton');n.style.left=x+'px';n.style.top=y+'px';n.dataset.port=t;if(DINBus.get(d.type))n.classList.add('busTerminal');n.setAttribute('aria-label',d.label+' / '+t);n.setAttribute('aria-pressed',String(wireStart?.id===id&&wireStart.t===t));n.onclick=()=>clickTerminal(id,t);overlay.append(n);}
  return overlay;
 }
 function boardWires(p,rails){
@@ -209,7 +305,7 @@ function refreshPaths(p){
 $('pathCheck').onclick=()=>{const p=project(),r=WireCheck.path(p.devices,p.links,$('pathA').value,$('pathB').value);$('pathResult').textContent=r===null?'Επίλεξε δύο διαφορετικούς καταχωρισμένους ακροδέκτες.':r?'Υπάρχει διαδρομή μέσω αγωγών ή κοινής μπάρας.':'Δεν υπάρχει καταχωρισμένη διαδρομή. Αν την περίμενες, έλεγξε τις συνδέσεις ή τη σήμανση.';};
 $('pathA').onchange=$('pathB').onchange=()=>{$('pathResult').textContent='';};
 function renderEndpointPickers(p){
- const choices=p.devices.flatMap(d=>ports(d,p).map(t=>[d.label+' · Ρ'+(d.r+1)+'/'+(d.s+1)+' / '+t,JSON.stringify([d.id,t])]));
+ const choices=p.devices.flatMap(d=>ports(d,p).map(t=>[d.label+' · '+devicePosition(d)+' / '+t,JSON.stringify([d.id,t])]));
  for(const f of ['tapFrom','tapTo'])selectFill(f,[['Διάλεξε ακροδέκτη',''],...choices],$(f).value);
  $('terminalPicker').hidden=!wiring;$('wirePick').disabled=choices.length<2;
  for(const [sel,list] of [['from','knownPortsA'],['to','knownPortsB']]){
@@ -225,12 +321,20 @@ $('wirePick').onclick=()=>{
 function render(){
  const p=project(), d=p.devices.find(d=>d.id===selected);if(previousProject!==p.id){previousProject=p.id;wireEdit=null;$('linkForm').querySelector('button').textContent='Προσθήκη';simActive=false;simCtl=simBlank();for(const k of simKeys)simCtl[k]={...p.simSettings?.[k]};$('simVolts').value=p.simSettings?.volts??12;$('simHz').value=p.simSettings?.hz??50;$('simHours').value=p.simSettings?.hours??4;wireStart=null;wiring=false;} $('tapWire').setAttribute('aria-pressed',String(wiring));$('checkResult').replaceChildren(); selectFill('projects',state.projects.map(p=>[p.name||'Χωρίς όνομα',p.id]),p.id);
  $('name').value=p.name;$('width').value=p.width;$('rows').value=p.rows;$('projectNotes').value=p.notes;$('undo').disabled=!history.canUndo;$('redo').disabled=!history.canRedo;
- $('summary').textContent=p.devices.length+' εξαρτήματα · '+(p.width*p.rows-p.devices.reduce((s,d)=>s+d.w,0))+' ελεύθερες θέσεις · '+p.links.length+' συνδέσεις';
+ $('summary').textContent=p.devices.length+' εξαρτήματα · '+(p.width*p.rows-p.devices.reduce((s,d)=>s+(M.isOffRail(d)?0:d.w),0))+' ελεύθερες θέσεις · '+p.links.length+' συνδέσεις';
  $('emptyBoard').hidden=p.devices.length>0||p.links.length>0;
- $('deviceEditor').hidden=!d;$('hint').textContent=wiring?'Πάτησε δύο ακροδέκτες στη διάταξη. Επιλέγεις χρώμα από τη φόρμα Συνδέσεις.':move?'Διάλεξε τη νέα θέση έναρξης.':'Πάτησε αριθμό θέσης και μετά «+ Εξάρτημα». Πάτησε υπάρχον εξάρτημα για επεξεργασία.';
- if(d){$('deviceLabel').value=d.label;$('deviceNote').value=d.note;$('deviceWidth').value=d.w;$('move').textContent=move?'Ακύρωση μετακίνησης':'Μετακίνηση';}
+ refreshPhotoSettings();
+ $('deviceEditor').hidden=!d;$('hint').textContent=wiring?'Πάτησε δύο ακροδέκτες ή χρησιμοποίησε τα πεδία επιλογής, ειδικά για εξαρτήματα με πολλές επαφές.':move?'Διάλεξε τη νέα θέση έναρξης.':'Πάτησε αριθμό θέσης και μετά «+ Εξάρτημα». Πάτησε υπάρχον εξάρτημα για επεξεργασία.';
+ if(d){$('deviceLabel').value=d.label;
+  const isLocked=!!(p.brandUniform||d.catalogBrand||(d.note&&modelByLabel.has(d.note)));
+  $('devicePhotoBrandLabel').hidden=isLocked||!!DINBus.get(d.type);
+  const refs=compatibleRefs(d,p),current=refs.find(x=>x.brand===d.catalogBrand&&x.model===d.catalogModel);
+  const lockedReference=!!(d.catalogBrand&&p.brandUniform&&d.catalogBrand!==displayBrand(p));
+  $('deviceModelLabel').hidden=(!refs.length&&!d.catalogBrand)||lockedReference;
+  selectFill('deviceModel',[['Χωρίς νέα αναφορά',''],...refs.map(x=>[x.name,x.code])],current?.code??'');
+  selectFill('devicePhotoBrand',[['Προεπιλογή πίνακα','default'],...photoOptions()],d.photoBrand??'default');$('deviceNote').value=d.note;$('deviceWidth').value=d.w;$('deviceWidth').closest('label').hidden=M.isOffRail(d);$('move').hidden=M.isOffRail(d);$('move').textContent=move?'Ακύρωση μετακίνησης':'Μετακίνηση';}
  renderRails(p);refreshPaths(p);renderSimControls(p);displaySimulation();
- const opts=p.devices.map(d=>[d.label+' · Ρ'+(d.r+1)+'/'+(d.s+1),d.id]);const prevTo=$('to').value;selectFill('from',opts,$('from').value);selectFill('to',opts,prevTo||opts[1]?.[1]);$('linkForm').querySelector('button').disabled=!p.devices.length;renderEndpointPickers(p);
+ const opts=p.devices.map(d=>[d.label+' · '+devicePosition(d),d.id]);const prevTo=$('to').value;selectFill('from',opts,$('from').value);selectFill('to',opts,prevTo||opts[1]?.[1]);$('linkForm').querySelector('button').disabled=!p.devices.length;renderEndpointPickers(p);
  const colors=WireCheck.check(p.devices,p.links).colors;
  const list=$('linkList');list.replaceChildren();if(!p.links.length)list.append(node('li','Δεν έχεις προσθέσει συνδέσεις.'));
  for(const l of p.links){const a=p.devices.find(d=>d.id===l.a), b=p.devices.find(d=>d.id===l.b), n=node('li'), sw=node('span',undefined,'swatch');const resolved=colors.get(l)?.color??l.color;sw.dataset.color=resolved;sw.style.setProperty('--swatch',M.color[resolved]);const del=node('button','Αφαίρεση'), edit=node('button','Επεξεργασία');edit.onclick=()=>beginWireEdit(l);del.onclick=()=>change(p=>{p.links=p.links.filter(x=>x.id!==l.id)});n.append(sw,document.createTextNode(linkText(p,l,colors)),edit,del);list.append(n);}
@@ -241,6 +345,13 @@ function render(){
 $('new').onclick=()=>create(M.empty());$('projects').onchange=e=>{state.active=e.target.value;selected='';move=false;history.reset();save();render();};
 $('deleteProject').onclick=()=>{if(!confirm('Διαγραφή του έργου «'+project().name+'»;'))return;state.projects=state.projects.filter(p=>p.id!==project().id);if(!state.projects.length)state.projects.push(M.empty());state.active=state.projects[0].id;history.reset();selected='';move=false;save();render();};
 $('demo').onclick=()=>{const p=M.empty('Δείγμα διάταξης');p.notes='Δοκιμαστική διάταξη για εξοικείωση. Δεν αποτελεί οδηγία καλωδίωσης.';p.devices=[{id:M.id(),type:'MAIN',label:'Q0',r:0,s:0,w:2,note:''},{id:M.id(),type:'RCD',label:'F1',r:0,s:3,w:2,note:''},{id:M.id(),type:'MCB',label:'F2',r:0,s:7,w:1,note:''},{id:M.id(),type:'TB',label:'X1',r:1,s:0,w:1,note:''}];create(p);$('boardTitle').focus();message('Το δείγμα άνοιξε ως νέο έργο.');};
+$('industrialDemo').onclick=()=>{
+ const p={...M.empty('Βιομηχανικό δείγμα'),rows:6,width:48,notes:'Δείγμα διάταξης, χωρίς καλωδίωση. Δεν αποτελεί οδηγία εγκατάστασης.'};
+ const place=(type,r,s)=>{const a=partByCode.get(type);p.devices.push({id:M.id(),type,label:a.name,note:'',w:a.width,r,s});};
+ place('MCB 3P',0,0);place('ACDC DIN 24V',0,4);place('SMART-REL 4CH',0,8);place('VFD 3IN3OUT',0,13);place('SAFETY-REL 2CH',0,20);place('IND-IO 4DI',1,0);place('ETH-SW 5PORT',1,4);
+ for(const [s,[type,bar]] of Object.entries(DINBus.bars).entries())p.devices.push({id:M.id(),type,label:bar.name,note:'',w:bar.w,r:-1,s,mount:'bar'});
+ if(M.valid(p)){create(p);$('boardTitle').focus();message('Το βιομηχανικό δείγμα άνοιξε ως νέο έργο.');}
+};
 $('sampleFile').onclick=()=>$('demo').click();
 $('custom').onclick=()=>{const t=prompt('Όνομα προσαρμοσμένου εξαρτήματος (έως 40 χαρακτήρες)');if(!t?.trim())return;const w=Number(prompt('Πόσες θέσεις DIN καταλαμβάνει;', '1'));if(!Number.isInteger(w)||w<1){message('Χρειάζεται θετικός ακέραιος αριθμός θέσεων.');return;}const name=t.trim().slice(0,40);if(addPart(DINBus.get(name)?'CUSTOM':name,name,w)&&smallLayout.matches){showLibrary(false,false);$('boardTitle').focus();}};
 function applyHistory(dir){const current=project(),p=history[dir](current);if(!p)return;if(current.energy)p.energy=current.energy;wireStart=null;move=false;
@@ -251,6 +362,11 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.
 $('duplicateProject').onclick=()=>{const p=M.copyWithNewId(clone(project()));p.name=p.name.slice(0,87)+' (αντίγραφο)';create(p);message('Δημιουργήθηκε ανεξάρτητο αντίγραφο του έργου.');};
 $('plus').onclick=()=>{zoom=Math.min(80,zoom+8);renderRails(project());displaySimulation()};$('minus').onclick=()=>{zoom=Math.max(30,zoom-8);renderRails(project());displaySimulation()};
 $('name').onchange=e=>change(p=>{p.name=e.target.value});$('projectNotes').onchange=e=>change(p=>{p.notes=e.target.value});
+$('cabinetPreset').onchange=e=>{
+ if(!e.target.value)return;const [width,rows]=e.target.value.split(':').map(Number);e.target.value='';const p=project();
+ if(!M.valid({...p,width,rows})){message('Η διάταξη είναι μικρότερη από τις θέσεις που χρησιμοποιείς. Δεν άλλαξε τίποτα.');return;}
+ change(p=>{p.width=width;p.rows=rows;});
+};
 for(const f of ['width','rows'])$(f).onchange=e=>{const p=project(),n=Number(e.target.value);if(!M.valid({...p,[f]:n})){e.target.value=p[f];message('Μετακίνησε πρώτα τα εξαρτήματα που δεν χωρούν.');return;}change(p=>{p[f]=n});};
 $('deviceLabel').onchange=e=>change(p=>{const d=p.devices.find(d=>d.id===selected);if(d)d.label=e.target.value;});
 $('deviceNote').onchange=e=>change(p=>{const d=p.devices.find(d=>d.id===selected);if(d)d.note=e.target.value;});
@@ -340,7 +456,7 @@ $('simHours').onchange=$('simVolts').onchange=$('simHz').onchange=()=>{saveSimSe
 $('linkForm').onsubmit=e=>{
  e.preventDefault();const p=project(),a=$('from').value,b=$('to').value,label=$('wireLabel').value,portA=$('portA').value.trim(),portB=$('portB').value.trim(),roleA=$('roleA').value,roleB=$('roleB').value,edit=wireEdit?.project===p.id?wireEdit.id:null,n={id:edit??M.id(),a,b,...colorChoice(),label,portA,portB,roleA,roleB};
  for(const [id,port] of [[a,portA],[b,portB]]){const bar=DINBus.get(p.devices.find(d=>d.id===id)?.type);if(bar&&!bar.ports.includes(WireCheck.norm(port))){message('Στη μπάρα διάλεξε ακροδέκτη T1 έως T6.');return;}}
- const others=p.links.filter(l=>l.id!==edit);if(!M.valid({...p,links:[...others,n]})){message(p.links.length>=300?'Μέγιστο: 300 συνδέσεις ανά έργο.':'Διάλεξε διαφορετικά εξαρτήματα ή δύο διαφορετικούς ακροδέκτες.');return;}
+ const others=p.links.filter(l=>l.id!==edit);if(!M.valid({...p,links:[...others,n]})){message(p.links.length>=M.maxLinks?'Μέγιστο: '+M.maxLinks+' συνδέσεις ανά έργο.':'Διάλεξε διαφορετικά εξαρτήματα ή δύο διαφορετικούς ακροδέκτες.');return;}
  if(others.some(l=>duplicateWire(l,n))){message('Αυτή η σύνδεση υπάρχει ήδη.');return;}
  wireEdit=null;$('linkForm').querySelector('button').textContent='Προσθήκη';change(p=>{p.links=edit?p.links.map(l=>l.id===edit?n:l):[...p.links,n];});for(const f of ['wireLabel','portA','portB','roleA','roleB'])$(f).value='';
 };
@@ -351,10 +467,11 @@ function downloadFile(data,mime,file){const u=URL.createObjectURL(new Blob([data
 $('oneBackup').onclick=()=>downloadFile(JSON.stringify({format:'pinakas-din',version:1,projects:[project()]},null,2),'application/json','pinakas-ena-ergo.json');
 $('exportDiagram').onclick=()=>{const svg=new XMLSerializer().serializeToString(diagram(project()));downloadFile(svg,'image/svg+xml;charset=utf-8','pinakas-monogrammiko.svg');};
 $('backup').onclick=()=>downloadFile(JSON.stringify({format:'pinakas-din',version:1,projects:state.projects},null,2),'application/json','pinakas-din-'+new Date().toISOString().slice(0,10)+'.json');
-$('csv').onclick=()=>{const safe=x=>{let v=String(x);if(/^\s*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};const rows=[['Ποσότητα','Είδος','Θέσεις DIN','Κωδικός / σημείωση'],...M.materials(project()).map(d=>[d.n,typeName(d),d.w,d.note])];downloadFile('\ufeff'+rows.map(r=>r.map(safe).join(';')).join('\r\n'),'text/csv;charset=utf-8','pinakas-ylika.csv');};
+$('csv').onclick=()=>{const safe=x=>{let v=String(x);if(/^\s*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};const rows=[['Ποσότητα','Είδος','Θέσεις DIN','Κωδικός / σημείωση'],...M.materials(project()).map(d=>[d.n,typeName(d),d.mount==='bar'?'Εκτός ράγας':d.w,displayReference(d)])];downloadFile('\ufeff'+rows.map(r=>r.map(safe).join(';')).join('\r\n'),'text/csv;charset=utf-8','pinakas-ylika.csv');};
 $('restore').onclick=()=>$('upload').click();
-$('upload').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>6*1024*1024)throw Error();const x=JSON.parse(await f.text());if(x.format!=='pinakas-din'||x.version!==1||!Array.isArray(x.projects)||!x.projects.length||!x.projects.every(M.valid))throw Error();const old=clone(state);const copies=x.projects.map(M.copyWithNewId);state.projects.push(...copies);state.active=copies[0].id;if(!save()){state=old;render();return;}selected='';move=false;history.reset();render();message('Εισήχθησαν '+copies.length+' έργα χωρίς αντικατάσταση.');}catch{message('Μη έγκυρο αντίγραφο. Τα έργα σου δεν άλλαξαν.');}};
+$('upload').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>6*1024*1024)throw Error();const x=JSON.parse(await f.text());if(x.format!=='pinakas-din'||x.version!==1||!Array.isArray(x.projects)||!x.projects.length||!x.projects.every(M.valid))throw Error();const old=clone(state);const copies=x.projects.map(p=>M.copyWithNewId(M.migrateBars(p)));state.projects.push(...copies);state.active=copies[0].id;if(!save()){state=old;render();return;}selected='';move=false;history.reset();render();message('Εισήχθησαν '+copies.length+' έργα χωρίς αντικατάσταση.');}catch{message('Μη έγκυρο αντίγραφο. Τα έργα σου δεν άλλαξαν.');}};
 $('print').onclick=()=>{const p=project(), page=$('printPage'),top=node('div',undefined,'printHeader');top.append(node('h1',p.name||'Πίνακας DIN'));if(p.logo){const im=node('img');im.src=p.logo;im.alt='Λογότυπο';top.append(im);}page.replaceChildren(top,node('p','Σχέδιο τεκμηρίωσης · Δεν αποτελεί οδηγία εγκατάστασης.'),node('h2','Διάταξη ραγών'));
+ const bars=p.devices.filter(M.isOffRail);if(bars.length){const ul=node('ul');for(const d of bars)ul.append(node('li',d.label+' · '+typeName(d)));page.append(node('h3','Μπάρες εκτός ράγας'),ul);}
  for(let r=0;r<p.rows;r++){const box=node('div',undefined,'printRails'),g=node('div',undefined,'printRail');g.style.gridTemplateColumns='repeat('+p.width+',minmax(0,1fr))';for(const d of p.devices.filter(d=>d.r===r)){const n=node('div',d.type+' · '+d.label,'printPart');n.style.gridColumn=(d.s+1)+' / span '+d.w;n.style.gridRow='1';g.append(n);}box.append(node('strong','Ράγα '+(r+1)+' · '+p.width+' θέσεις'),g);page.append(box);}
  page.append(node('h2','Απλοποιημένο μονογραμμικό'),...(p.devices.length<=42?[diagram(p)]:[node('p','Ο πλήρης πίνακας συνδέσεων ακολουθεί· το μεγάλο διάγραμμα προβάλλεται στο έργο.')]),node('h2','Συνδέσεις / ακροδέκτες'));const lc=node('ol'),colors=WireCheck.check(p.devices,p.links).colors;for(const l of p.links)lc.append(node('li',linkText(p,l,colors)));page.append(lc,node('h2','Κατάλογος υλικών'));const t=node('table'),h=node('tr');for(const s of ['Ποσ.','Είδος','Θέσεις','Κωδικός / σημείωση'])h.append(node('th',s));t.append(h,...materialRows(p));page.append(t,node('h2','Σημειώσεις'),node('p',p.notes||'—','printNotes'));const report=energyUI.report();if(report)page.append(report);window.print();};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').hidden=false;});
