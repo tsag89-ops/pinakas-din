@@ -214,3 +214,9 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 .railgrid>.visualDevice:has(.photoCutout) .deviceCaption{bottom:0;background:#fff8df;border:1px solid #e6d9aa}
 .visualTile .photoCutout{position:relative}
 .partFace.photoCutout img{position:absolute;inset:0;margin:auto}
+.lib .brandToggle{display:flex;flex-direction:row;align-items:center;gap:.45rem;min-height:32px;margin:.25rem 0}
+.lib .brandToggle input[type=checkbox]{width:1rem;height:1rem;min-height:0;flex:none;margin:0;padding:0}
+.catalogDisplay{margin:.5rem 0 .25rem;font-size:.81rem}
+.catalogDisplay summary,.photoCredits summary{cursor:pointer;color:var(--accent-dark)}
+.catalogPhotoSettings{margin:.35rem 0}
+.visualTile .partFace{height:74px}
