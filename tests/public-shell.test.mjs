@@ -16,5 +16,5 @@ test('public refresh retains v1 saves and local-only catalog and app resources',
  assert.match(html,/connect-src 'self'/);
  assert.doesNotMatch(html,/<script[^>]+src="https?:/);
  assert.doesNotMatch(app,/fetch\(|sendBeacon|XMLHttpRequest/);
- assert.match(energy,/fetch\(new URL\('\.\/products\.json',import\.meta\.url\)/);
+ assert.match(energy,/fetch\(new URL\('\.\/products\.json(?:\?v=[a-z0-9]+)?',import\.meta\.url\)/);
 });

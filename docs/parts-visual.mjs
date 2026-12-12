@@ -1,15 +1,15 @@
 // Original, generic faceplates. These are not wiring diagrams or manufacturer images.
-const groupNames={breaker:'Μικροαυτόματος',rcd:'Ρελέ διαρροής',contactor:'Ρελέ ισχύος',psu:'Τροφοδοτικό',din:'Εξάρτημα DIN'};
-const defaults={breaker:['MCB',1,'protection'],rcd:['RCD',2,'protection'],contactor:['CT',3,'control'],psu:['PSU',3,'control'],din:['CUSTOM',1,'control']};
+const groupNames={breaker:'Μικροαυτόματος',rcd:'Ρελέ διαρροής',rcbo:'RCBO',contactor:'Ρελέ ισχύος',psu:'Τροφοδοτικό',din:'Εξάρτημα DIN'};
+const defaults={breaker:['MCB',1,'protection'],rcd:['RCD',2,'protection'],rcbo:['RCBO',2,'protection'],contactor:['CT',3,'control'],psu:['PSU',3,'control'],din:['CUSTOM',1,'control']};
 const groupStyles={
- MCB:'breaker',RCD:'rcd',RCBO:'rcd',MAIN:'isolator',ISW:'isolator',FUSE:'fuse',SPD:'spd',TB:'terminal',
+ MCB:'breaker',TARIFF:'breaker',RCD:'rcd',RCBO:'rcd',MAIN:'isolator',ISW:'isolator',FUSE:'fuse',SPD:'spd',TB:'terminal',
  DIST:'distribution',CT:'contactor',RELAY:'relay',TIMER:'timer',PLC:'plc',HMI:'hmi',MTR:'meter',PSU:'psu',LAMP:'lamp'
 };
 const newArt=Object.freeze({
  ACDC:['AC → DC','#08798a'],DCDC:['DC → DC','#08798a'],DCAC:['DC → AC','#08798a'],ACAC:['AC → AC','#08798a'],
  UPS:['UPS','#08798a'],MPPT:['MPPT','#08798a'],
  'SMART-REL':['RELAY','#7652b8'],'SMART-DIM':['DIM','#7652b8'],'SMART-SHUT':['UP / DOWN','#7652b8'],'SMART-IO':['SMART I/O','#7652b8'],'SMART-GW':['GATEWAY','#7652b8'],'SMART-KNX':['KNX','#7652b8'],'SMART-THERM':['HVAC','#7652b8'],'SMART-MTR':['METER','#7652b8'],
- VFD:['VFD','#2d4260'],SOFTSTART:['SOFT START','#2d4260'],'MOTOR-PROT':['MOTOR PROT','#2d4260'],'MOTOR-CONTACTOR':['CONTACTOR','#2d4260'],'SAFETY-REL':['SAFETY RELAY','#aa4b22'],'IND-IO':['I/O','#2d4260'],'ETH-SW':['ETHERNET','#2d4260'],'SIGNAL-ISO':['ISOLATOR','#2d4260'],'PHASE-MON':['PHASE MON','#2d4260'],SSR:['SSR','#2d4260'],BRAKE:['BRAKE','#2d4260'],PID:['PID','#2d4260'],ENCODER:['ENCODER','#2d4260'],
+ VFD:['VFD','#2d4260'],SOFTSTART:['SOFT START','#2d4260'],'MOTOR-PROT':['MOTOR PROT','#2d4260'],'MOTOR-STARTER':['MOTOR START','#2d4260'],'MOTOR-CONTACTOR':['CONTACTOR','#2d4260'],'SAFETY-REL':['SAFETY RELAY','#aa4b22'],'IND-IO':['I/O','#2d4260'],'ETH-SW':['ETHERNET','#2d4260'],'SIGNAL-ISO':['ISOLATOR','#2d4260'],'PHASE-MON':['PHASE MON','#2d4260'],SSR:['SSR','#2d4260'],BRAKE:['BRAKE','#2d4260'],PID:['PID','#2d4260'],ENCODER:['ENCODER','#2d4260'],
 });
 export const searchKey=(s)=>String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
 export const modelPart=c=>{

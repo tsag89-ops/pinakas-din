@@ -24,6 +24,10 @@ const Profiles=[
 
 // Generic planning symbols: widths are schematic and port labels describe the layout only.
 // None of these entries adds an electrical model or claims a manufacturer's pinout.
+const AdditionalPhotoParts=[
+ {family:'protection',code:'TARIFF 3P',name:'Ρυθμιζόμενος περιοριστής έντασης 3P',width:3,ports:['L1','L2','L3','T1','T2','T3']},
+ {family:'industrial',code:'MOTOR-STARTER 3PH',name:'Μονάδα εκκίνησης κινητήρα 3φ',width:3,ports:['L1','L2','L3','T1','T2','T3','A1','A2']}
+];
 const ExpandedParts=[
  ['power','ACDC DIN 12V','Τροφοδοτικό AC/DC 12 V',3,'L N PE OUT+ OUT−'],
  ['power','ACDC DIN 24V','Τροφοδοτικό AC/DC 24 V',3,'L N PE OUT+ OUT−'],

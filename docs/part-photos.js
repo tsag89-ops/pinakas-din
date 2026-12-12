@@ -142,5 +142,72 @@ const PartPhotos = [
     "source": "https://commons.wikimedia.org/wiki/File:24V_DC_power_supply_din_mount_1A.jpg",
     "notes": "Ενδεικτικό: τροφοδοτικό DIN 24 V, 1 A. Περικοπή και μετατροπή σε WebP.",
     "exact": false
+  },
+  {
+    "brand": "Schneider Electric",
+    "code": "MOTOR-PROT 3P",
+    "src": "./photos/sch-tesys-gv2.webp",
+    "credit": "Dmitry G",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Schneider_TeSys.JPG",
+    "notes": "Ενδεικτικό: TeSys GV2-RT07, προστασία κινητήρα 3 πόλων. Περικοπή και μετατροπή σε WebP.",
+    "exact": false
+  },
+  {
+    "brand": "Schneider Electric",
+    "code": "MOTOR-STARTER 3PH",
+    "src": "./photos/sch-tesys-u.webp",
+    "credit": "Dmitry G",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Schneider_TeSys.JPG",
+    "notes": "Ενδεικτικό: TeSys U, συγκρότημα εκκίνησης κινητήρα. Περικοπή και μετατροπή σε WebP.",
+    "exact": false
+  },
+  {
+    "brand": "Schneider Electric",
+    "code": "TARIFF 3P",
+    "src": "./photos/sch-c60h-ta25.webp",
+    "credit": "SweetWood",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Tarifschalter_1x%28Schneider_C60H-TA25_3P_MGNTA253EP%29_000.jpg",
+    "notes": "Ενδεικτικό: C60H TA25, ρυθμιζόμενος περιοριστής 3 πόλων. Όχι μικροαυτόματος σταθερής έντασης. Περικοπή και μετατροπή σε WebP.",
+    "exact": false
+  },
+  {
+    "brand": "GE",
+    "code": "MCB 3P",
+    "src": "./photos/ge-dg63.webp",
+    "credit": "Dmitry G",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:GE_3-pole_circuit_breaker_B16.JPG",
+    "notes": "Ενδεικτικό: GE DG63 B16, 3 πόλοι. Περικοπή και μετατροπή σε WebP.",
+    "exact": false
+  },
+  {
+    "brand": "CHINT",
+    "code": "MCB",
+    "src": "./photos/chint-nb1.webp",
+    "credit": "Dmitry G",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Chint_circuit_breakers.JPG",
+    "notes": "Ενδεικτικό: CHINT NB1-63 B13, 1 πόλος. Περικοπή και μετατροπή σε WebP.",
+    "exact": false
+  },
+  {
+    "brand": "Schneider Electric",
+    "code": "RCBO",
+    "src": "./photos/sch-acti9-rcbo.webp",
+    "credit": "Dmitry G",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Schneider_Electric_A9D31620.JPG",
+    "notes": "Ακριβές μοντέλο A9D31620. Περικοπή και μετατροπή σε WebP.",
+    "exact": true,
+    "model": "A9D31620"
   }
 ];

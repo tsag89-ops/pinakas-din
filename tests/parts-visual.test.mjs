@@ -18,7 +18,7 @@ test('unknown component text does not enter SVG; saved widths still use rail-gri
 });
 test('illustrated model list imports only DIN parts and preserves exact model and pole references',()=>{
  const parts=catalog.map(modelPart).filter(Boolean);
- assert.equal(parts.length,165);
+ assert.equal(parts.length,166);
  assert.equal(new Set(parts.map(p=>p.code)).size,parts.length);
  assert.equal(catalog.map(modelPart).filter(p=>p===null).length,103);
  for(const x of catalog.filter(x=>x.type==='breaker')){

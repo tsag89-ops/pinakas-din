@@ -1,5 +1,5 @@
 import {defaultScenarios,loadsDemo,sizeEnergy,summarizeCircuit,circuitLoad} from './energy.mjs';
-export const catalog = await fetch(new URL('./products.json',import.meta.url),{credentials:'same-origin'}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+export const catalog = await fetch(new URL('./products.json?v=photos2',import.meta.url),{credentials:'same-origin'}).then(r=>r.ok?r.json():[]).catch(()=>[]);
 const $=id=>document.getElementById(id);
 const el=(tag,val)=>{const a=document.createElement(tag);if(val!==undefined)a.textContent=val;return a;};
 const nf = new Intl.NumberFormat('el-GR',{maximumFractionDigits:2});
@@ -8,7 +8,7 @@ const modes={dc:'DC',ac1:'AC 1φ',ac3:'AC 3φ'};
 const defaults={bankV:48,days:1,storageShare:60,margin:15,panelW:450,unitWh:0,unitBasis:'nominal',rechargeDays:0,tariff:0};
 const cfg={bankV:['Τάση συστοιχίας (V)',1,1000],days:['Αυτονομία (ημέρες)',0,30],storageShare:['Ημερήσια ενέργεια μέσω μπαταρίας (%)',0,100],margin:['Περιθώριο sizing (%)',0,100],panelW:['Ονομαστική ισχύς πάνελ (Wp)',1,10000],unitWh:['Μία μονάδα μπαταρίας (Wh, 0 άγνωστο)',0,1e6],rechargeDays:['Επαναφόρτιση μετά από διακοπή (ημέρες, 0 εκτός)',0,30],tariff:['Τιμή ρεύματος (€/kWh, προαιρετικό)',0,10]};
 const ef={psh:['Ώρες αιχμής ήλιου / ημέρα',.05,12],pv:['PV προς DC ζυγό (%)',1,100],inv:['Inverter DC→AC (%)',1,100],dc:['Μετατροπή προς φορτίο DC (%)',1,100],charge:['Φόρτιση μπαταρίας (%)',1,100],discharge:['Εκφόρτιση μπαταρίας (%)',1,100],dod:['Μέγιστος χρησιμοποιούμενος κύκλος DoD (%)',1,100]};
-const productLabels={pv:'Φωτοβολταϊκό',battery:'Μπαταρία',inverter:'Inverter',breaker:'Μικροαυτόματος',rcd:'Ρελέ διαρροής',contactor:'Ρελέ ισχύος',psu:'Τροφοδοτικό',din:'Εξάρτημα DIN'};
+const productLabels={pv:'Φωτοβολταϊκό',battery:'Μπαταρία',inverter:'Inverter',breaker:'Μικροαυτόματος',rcd:'Ρελέ διαρροής',rcbo:'RCBO',contactor:'Ρελέ ισχύος',psu:'Τροφοδοτικό',din:'Εξάρτημα DIN'};
 const searchKey=x=>String(x).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
 const copy=x=>JSON.parse(JSON.stringify(x));
 function select(entries,value,change){

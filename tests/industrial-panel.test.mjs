@@ -42,7 +42,7 @@ test('AC/DC load estimate applies efficiency, PF, balanced 3-phase and hours',()
 });
 test('only approved metadata is indexed, exact SKU first, distinct entries determine default',()=>{
  const art={src:'./photos/p.webp',credit:'Photographer',license:'CC BY-SA',licenseUrl:'https://creativecommons.org/',source:'https://commons.wikimedia.org/'};
- const one={...art,brand:'A',code:'MCB'},b={...art,brand:'B',code:'MCB'},exact={...art,brand:'B',code:'X11',exact:true};const idx=photoIndex([one,one,b,exact,{...exact,brand:'C',credit:''}]);
+ const one={...art,brand:'A',code:'MCB'},b={...art,brand:'B',code:'MCB'},exact={...art,brand:'B',code:'X11',src:'./photos/exact.webp',exact:true};const idx=photoIndex([one,one,b,exact,{...exact,brand:'C',credit:''}]);
  assert.equal(idx.best,'B');assert.equal(idx.lookup({brand:'B',model:'X11',code:'MCB'}),exact);
  assert.equal(idx.lookup({brand:'A',model:'X11',code:'MCB'}),one);
  assert.equal(idx.lookup({brand:'A',model:'X11',code:'MCB',representative:false}),null);

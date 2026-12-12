@@ -9,6 +9,7 @@ def add(brand,model,type,source,**kw):
 sch="https://download.se.com/files?p_Doc_Ref=Acti9_Catalogue_2017&p_File_Ext=.pdf#page=8"
 for curve,poles,a in product([3,4,5],range(1,5),[6,10,16,20,25,32,40,63]):
  add("Schneider Electric",f"A9F7{curve}{poles}{a:02d}","breaker",sch,poles=poles)
+add("Schneider Electric","A9D31620","rcbo","https://www.se.com/uk/en/product/A9D31620/residual-current-breaker-with-overcurrent-protection-rcbo-acti9-idpn-n-vigi-1p%2Bn-20a-c-curve-6000a-ac-type-30ma/")
 for curve,poles,a in product("BC",range(1,5),[6,10,16,20,25,32,40,63]):
  add("Hager",f"M{curve}N{poles}{a:02d}","breaker",f"https://assets1.sc.hager.com/greece/pdf/HagerHellas_Catalogue_GR_2026_web.pdf#page={136 if poles<4 else 137}",poles=poles)
 for v,w in zip([5,12,15,24,48],[15,24,30,36,36]):

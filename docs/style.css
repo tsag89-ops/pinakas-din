@@ -201,3 +201,5 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 .visualDevice .partFace:has(img){inset:1px 2px 13px;background:#eef2f5;border-radius:3px}
 .barBay{max-width:min(100%,760px);box-sizing:border-box}
 @media(max-width:899px){.barBay{max-width:min(75vw,760px)}}
+
+.lib>label.brandToggle{display:flex;align-items:center;gap:.45rem;font-size:.81rem}

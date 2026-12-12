@@ -17,7 +17,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(state));storageOK=tr
 function change(fn,{quiet=false}={}){const p=project(), before=clone(p);fn(p);history.push(before);const ok=save();render();if(ok&&!quiet)message('Αποθηκεύτηκε σε αυτή τη συσκευή.');}
 function create(p){p=M.migrateBars(p);slotTarget=null;state.projects.push(p);state.active=p.id;history.reset();selected='';move=false;save();render();}
 function option(label,value){const n=node('option',label);n.value=value;return n;}
-function typeName(d){return DINBus.get(d.type)?.name??DINSimulation.types[d.type]?.name??[...ExpandedParts,...Profiles].find(x=>x.code===d.type)?.name??M.catalog.find(x=>x[0]===d.type)?.[1]??d.type}
+function typeName(d){return DINBus.get(d.type)?.name??DINSimulation.types[d.type]?.name??[...AdditionalPhotoParts,...ExpandedParts,...Profiles].find(x=>x.code===d.type)?.name??M.catalog.find(x=>x[0]===d.type)?.[1]??d.type}
 function selectFill(id,items,prev){const n=$(id);n.replaceChildren(...items.map(([a,b])=>option(a,b)));if(items.some(x=>x[1]===prev))n.value=prev;}
 selectFill('width',M.railWidths.map(x=>[x,String(x)]));
 selectFill('rows',Array.from({length:M.maxRows},(_,i)=>[i+1,String(i+1)]));
@@ -54,14 +54,14 @@ function addPart(type,label,w,where,note='',meta={}){
 }
 function relocate(id,r,s){const d=project().devices.find(d=>d.id===id);if(!d||M.isOffRail(d)||!M.fits(project(),r,s,d.w,id)){message('Η θέση δεν χωράει το εξάρτημα.');return;}move=false;change(p=>{d.r=r;d.s=s});}
 function slotDrag(target,r,s){target.addEventListener('dragover',e=>e.preventDefault());target.addEventListener('drop',e=>{e.preventDefault();const dev=e.dataTransfer.getData('application/x-din-device'),c=e.dataTransfer.getData('application/x-din-part'),part=partByCode.get(c);if(dev)relocate(dev,r,s);else if(part)placeCatalogPart(part,{r,s});});}
-const allParts=[...Object.entries(DINBus.bars).map(([code,x])=>({code,name:x.name,width:x.w,family:'terminal'})),...M.catalog.map(([code,name,width],i)=>({code,name,width,family:i<8||i===14?'protection':i===8?'terminal':i===9?'meter':'control'})),...Profiles,...ExpandedParts,...Object.entries(DINSimulation.types).filter(([code])=>!DINBus.get(code)).map(([code,x])=>({code,name:x.name,width:x.w,family:'virtual'}))];
+const allParts=[...Object.entries(DINBus.bars).map(([code,x])=>({code,name:x.name,width:x.w,family:'terminal'})),...M.catalog.map(([code,name,width],i)=>({code,name,width,family:i<8||i===14?'protection':i===8?'terminal':i===9?'meter':'control'})),...Profiles,...AdditionalPhotoParts,...ExpandedParts,...Object.entries(DINSimulation.types).filter(([code])=>!DINBus.get(code)).map(([code,x])=>({code,name:x.name,width:x.w,family:'virtual'}))];
 const modelParts=DINEnergy.catalog.map(PartsVisual.modelPart).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'el',{numeric:true}));
 const partByCode=new Map([...allParts,...modelParts].map(p=>[p.code,p]));
 Families.virtual='Προσομοίωση AC/DC';
 const photos=DINPhotoPicker.photoIndex(typeof PartPhotos==='undefined'?[]:PartPhotos);
 const brands=[...new Set([...photos.brands.map(([b])=>b),...modelParts.map(p=>p.brand)])];
 const displayBrand=(p=project())=>p.photoBrand??photos.best;
-const photoOptions=()=>[['Χωρίς φωτογραφίες μάρκας',''],...brands.map(b=>{const n=photos.brands.find(([name])=>name===b)?.[1];return [b+(n?' · '+n+' φωτογραφίες':''),b];})];
+const photoOptions=()=>[['Χωρίς φωτογραφίες μάρκας',''],...brands.map(b=>{const n=photos.brands.find(([name])=>name===b)?.[1];return [b+(n?' · '+n+(n===1?' φωτογραφία':' φωτογραφίες'):''),b];})];
 const modelByLabel=new Map(modelParts.map(p=>[p.name,p]));
 function compatibleRefs(d,p){
  const family=DINPhotoPicker.familyCode(d.type,d.w),brand=p.brandUniform?displayBrand(p):d.photoBrand;
@@ -76,11 +76,11 @@ function choosePhoto(d,p=project()){
  const preferred=displayBrand(p);
  const brand=p.brandUniform?preferred:(d.photoBrand??factoryBrand??preferred);
  if(factoryBrand&&brand&&brand!==factoryBrand)return null;
- return photos.lookup({brand,code:DINPhotoPicker.familyCode(d.type,d.w),model:factoryModel,representative:!factoryModel});
+ return photos.lookup({brand,code:DINPhotoPicker.familyCode(d.type,d.w),model:factoryModel,representative:!factoryModel,fallback:!p.brandUniform&&!factoryBrand&&d.photoBrand===undefined});
 }
 const photoLinks=new Set();
 for(const p of (typeof PartPhotos==='undefined'?[]:PartPhotos)){
- if(photoLinks.has(p.source))continue;photoLinks.add(p.source);
+ if(photoLinks.has(p.src))continue;photoLinks.add(p.src);
  const li=node('li'),source=node('a',p.brand+' · '+p.credit),license=node('a',p.license);
  source.href=p.source;license.href=p.licenseUrl;
  for(const a of [source,license]){a.target='_blank';a.rel='noopener noreferrer';}
@@ -92,7 +92,7 @@ function partFace(d,board=false,p=project()){
  const photo=choosePhoto(d,p);
  if(photo){
   const n=node('span',undefined,'partFace'), img=node('img');
-  img.alt='';img.src=photo.src;img.loading='lazy';img.decoding='async';n.title=photo.exact?'Φωτογραφία μοντέλου':'Ενδεικτική φωτογραφία σειράς';
+  img.alt='';img.src=photo.src;img.loading='lazy';img.decoding='async';n.title=(photo.exact?'Φωτογραφία μοντέλου':'Ενδεικτική φωτογραφία σειράς')+' · '+photo.brand;
   img.onerror=()=>n.replaceWith(partIllustration(d,board));n.append(img);return n;
  }
  return partIllustration(d,board);
@@ -127,7 +127,7 @@ function catalogTile(part){
  label.append(node('strong',brand?model:name),node('small',(brand?brand+' · ':'')+size));
  if(kind)label.append(node('small',kind));
  const d={type:part.type??code,w:width,catalogBrand:brand,catalogModel:model},p=choosePhoto(d);
- if(p)label.append(node('span',p.exact?'Φωτογραφία':'Ενδεικτική φωτογραφία','catalogPhotoBadge'));
+ if(p)label.append(node('span',(p.exact?'Φωτογραφία':'Ενδεικτική φωτογραφία')+' · '+p.brand,'catalogPhotoBadge'));
  n.append(partFace(d),label);n.draggable=!DINBus.get(code);
  n.onclick=()=>{if(placeCatalogPart(part)&&smallLayout.matches){showLibrary(false,false);$('boardTitle').focus();}};
  n.ondragstart=e=>e.dataTransfer.setData('application/x-din-part',code);
@@ -135,7 +135,8 @@ function catalogTile(part){
 }
 function renderCatalog(keep=false){
  const models=catalogMode==='model', items=models?modelParts:allParts;
- const found=PartsVisual.filterParts(items,{query:$('partSearch').value,family:$('partGroup').value,brand:models?(project().brandUniform&&displayBrand()||$('partBrand').value):''});
+ const matches=PartsVisual.filterParts(items,{query:$('partSearch').value,family:$('partGroup').value,brand:models?(project().brandUniform&&displayBrand()||$('partBrand').value):''});
+ const found=$('photosOnly').checked?matches.filter(a=>choosePhoto({type:a.type??a.code,w:a.width,catalogBrand:a.brand,catalogModel:a.model})):matches;
  $('noParts').hidden=found.length!==0;
  $('partCount').textContent=found.length+' από '+items.length+(models?' μοντέλα ράγας':' πρότυπα')+(found.length>partLimit?' · '+partLimit+' εμφανίζονται':'');
  const visible=found.slice(0,partLimit), area=$('catalog');
@@ -164,8 +165,8 @@ $('devicePhotoBrand').onchange=e=>change(p=>{
 });
 $('templateParts').onclick=()=>setCatalogMode('template');$('modelParts').onclick=()=>setCatalogMode('model');
 $('moreParts').onclick=()=>{partLimit+=32;renderCatalog(true);};
-$('clearParts').onclick=()=>{$('partSearch').value='';$('partGroup').value='';$('partBrand').value='';resetResults();$('partSearch').focus();};
-$('partSearch').oninput=resetResults;$('partGroup').onchange=resetResults;$('partBrand').onchange=resetResults;
+$('clearParts').onclick=()=>{$('partSearch').value='';$('partGroup').value='';$('partBrand').value='';$('photosOnly').checked=false;resetResults();$('partSearch').focus();};
+$('partSearch').oninput=resetResults;$('photosOnly').onchange=resetResults;$('partGroup').onchange=resetResults;$('partBrand').onchange=resetResults;
 $('partsLibrary').addEventListener('keydown',e=>{if(e.key==='Escape'&&smallLayout.matches){e.preventDefault();showLibrary(false);}});
 $('deviceModel').onchange=e=>{
  const p=project(),d=p.devices.find(d=>d.id===selected);if(!d)return;
