@@ -1,11 +1,11 @@
-import * as PartsVisual from './parts-visual.mjs';
+import * as PartsVisual from './parts-visual.mjs?v=bars1';
 globalThis.PartsVisual=PartsVisual;
-import * as DINEditor from './editor.mjs';
+import * as DINEditor from './editor.mjs?v=bars1';
 globalThis.DINEditor=DINEditor;
 import * as DINEnergy from './energy-ui.mjs';
 globalThis.DINEnergy=DINEnergy;
-import * as DINSimulation from './sim.mjs';
+import * as DINSimulation from './sim.mjs?v=bars1';
 globalThis.DINSimulation=DINSimulation;
 const script=document.createElement('script');
-script.src='./app.js?v=visual1';
+script.src='./app.js?v=bars1';
 document.head.append(script);

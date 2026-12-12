@@ -17,7 +17,7 @@ const bounded=(x,d,a,b)=>Number.isFinite(Number(x))&&x!==''&&Number(x)>=a&&Numbe
 const fail=(code,message)=>({ok:false,code,message,states:{},tripped:[]});
 const canon=s=>String(s??'').trim().normalize('NFC').toUpperCase();
 export const key=(id,t)=>JSON.stringify([id,canon(t)]);
-export function runAC(project,ctl,types){
+export function runAC(project,ctl,types,bus){
  const ds=project.devices.filter(d=>Object.hasOwn(types,d.type)), ids=new Map(ds.map(d=>[d.id,d]));
  const srcs=ds.filter(d=>['SIM AC','SIM 3PH','SIM SRC'].includes(d.type));
  if(srcs.length!==1||srcs[0].type==='SIM SRC')return fail('sources','Χρειάζεται μία μόνο εικονική πηγή AC. Μην αναμειγνύεις πηγές AC και DC.');
@@ -28,6 +28,7 @@ export function runAC(project,ctl,types){
  const ln=three?volts/Math.sqrt(3):volts, w=2*Math.PI*hz;
  const parent=new Map();for(const d of ds)for(const t of types[d.type].ports){const k=key(d.id,t);parent.set(k,k);}
  function find(k){const a=parent.get(k);if(a!==k)parent.set(k,find(a));return parent.get(k);}
+ bus?.connect(ds,key,(x,y)=>parent.set(find(x),find(y)));
  for(const l of project.links){
   const a=ids.has(l.a),b=ids.has(l.b);if(!a&&!b)continue;
   if(!a||!b)return fail('unsupported','Εικονικό εξάρτημα συνδέθηκε με μη προσομοιώσιμο εξάρτημα.');

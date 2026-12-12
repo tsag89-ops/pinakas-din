@@ -1,7 +1,9 @@
+import * as busModule from './bus.js?v=bars1';
+const bus=busModule.default??globalThis.DINBus;
 import {analyzeCircuit} from './vendor/ocl-solver.mjs';
-import {acTypes,runAC,mag} from './ac.mjs';
+import {acTypes,runAC,mag} from './ac.mjs?v=bars1';
 
-export const types={...acTypes,
+export const types={...acTypes,...bus.bars,
  'SIM SRC':{name:'Εικονική πηγή DC',ports:['+','−'],w:2},
  'SIM SW':{name:'Εικονικός διακόπτης',ports:['A','B'],w:2},
  'SIM BR':{name:'Εικονική προστασία',ports:['A','B'],w:2},
@@ -15,7 +17,7 @@ const fail=(code,message)=>({ok:false,code,message,states:{},tripped:[]});
 function limit(value,fallback,min,max){const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:fallback;}
 export function voltageBetween(result,a,b){if(!result?.ok||!result.nodes||!Object.hasOwn(result.nodes,a)||!Object.hasOwn(result.nodes,b)||a===b)return null;const x=result.nodes[a],y=result.nodes[b];return result.mode==='dc'?x[0]-y[0]:mag([x[0]-y[0],x[1]-y[1]]);}
 export function run(p,controls={}){
- if(p.devices.some(d=>['SIM AC','SIM 3PH'].includes(d.type)))return runAC(p,controls,types);
+ if(p.devices.some(d=>['SIM AC','SIM 3PH'].includes(d.type)))return runAC(p,controls,types,bus);
  if(p.devices.some(d=>['SIM CAP','SIM IND','SIM 3BR'].includes(d.type)))return fail('unsupported','Τα εικονικά εξαρτήματα AC χρειάζονται κύκλωμα AC.');
  const ds=p.devices.filter(d=>Object.hasOwn(types,d.type)), byId=new Map(ds.map(d=>[d.id,d])), parent=new Map();
  if(!ds.length)return fail('empty','Πρόσθεσε τα εξαρτήματα από την κατηγορία «Προσομοίωση DC».');
@@ -26,6 +28,7 @@ export function run(p,controls={}){
  const plus=nkey(src.id,'+'),minus=nkey(src.id,'−');
  for(const d of ds)for(const p of types[d.type].ports){const k=nkey(d.id,p);parent.set(k,k);}
  function find(k){const a=parent.get(k);if(a!==k)parent.set(k,find(a));return parent.get(k);}
+ bus.connect(ds,nkey,(x,y)=>parent.set(find(x),find(y)));
  for(const l of p.links){
   const a=byId.has(l.a),b=byId.has(l.b);if(!a&&!b)continue;
   if(!a||!b)return fail('unsupported','Εικονικό εξάρτημα συνδέθηκε με μη προσομοιώσιμο εξάρτημα. Χρησιμοποίησε μόνο εικονικά εξαρτήματα στο κύκλωμα DC.');

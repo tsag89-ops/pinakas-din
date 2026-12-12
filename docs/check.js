@@ -1,4 +1,4 @@
-(function(root,factory){const v=factory();if(typeof module==='object')module.exports=v;else root.WireCheck=v})(globalThis,()=>{
+(function(root,factory){const v=factory(typeof module==='object'?require('./bus.js'):root.DINBus);if(typeof module==='object')module.exports=v;else root.WireCheck=v})(globalThis,(bus)=>{
  const roles=['','L1','L2','L3','N','PE'];
  const norm=v=>String(v??'').trim().normalize('NFC').toUpperCase().replace(/^[-–]$/,'−');
  function check(devices,links){
@@ -9,19 +9,26 @@
    const t=norm(port), k=JSON.stringify(t?[id,t]:[id,null,fallback]);if(!t)unknown++;
    if(!parent.has(k)){parent.set(k,k);terminal.set(k,{name:ds.get(id)+(t?' / '+t:' / ?'),roles:new Set()})}
    if(role&&roles.includes(role))terminal.get(k).roles.add(role);
-   const type=types.get(id), inferred=type==='SIM SRC'&&['+','−'].includes(t)?'DC '+t:
+   const type=types.get(id), inferred=bus.get(type)?.role||(type==='SIM SRC'&&['+','−'].includes(t)?'DC '+t:
     type==='SIM AC'&&['L','N'].includes(t)?(t==='L'?'L1':'N'):
-    type==='SIM 3PH'&&['L1','L2','L3','N'].includes(t)?t:null;
+    type==='SIM 3PH'&&['L1','L2','L3','N'].includes(t)?t:null);
    if(inferred)terminal.get(k).roles.add(inferred);
    return k;
   }
+  const firstBarEndpoint=new Map();
   links.forEach((l,i)=>{
    if(!ds.has(l.a)||!ds.has(l.b)){findings.push({level:'error',text:'Σύνδεση '+(i+1)+': λείπει εξάρτημα.'});return}
+   for(const [id,port] of [[l.a,l.portA],[l.b,l.portB]]){
+    const bar=bus.get(types.get(id));if(bar&&!bar.ports.includes(norm(port))){findings.push({level:'error',text:'Σύνδεση '+(i+1)+': άγνωστος ακροδέκτης μπάρας.'});return;}
+   }
    seen.add(l.a);seen.add(l.b);
    const a=endpoint(l.a,l.portA,l.roleA,'a'+i),b=endpoint(l.b,l.portB,l.roleB,'b'+i);
    if(a===b)findings.push({level:'review',text:'Σύνδεση '+(i+1)+': ίδιος ακροδέκτης στα δύο άκρα.'});
    const pair=JSON.stringify([a,b].sort());if(edges.has(pair))findings.push({level:'review',text:'Σύνδεση '+(i+1)+': δεύτερος αγωγός στο ίδιο ζεύγος ακροδεκτών.'});edges.add(pair);
    parent.set(find(a),find(b));
+   for(const [id,k] of [[l.a,a],[l.b,b]])if(bus.get(types.get(id))){
+    const old=firstBarEndpoint.get(id);if(old!==undefined)parent.set(find(k),find(old));else firstBarEndpoint.set(id,k);
+   }
   });
   const nets=new Map();for(const [k,t] of terminal){const key=find(k), n=nets.get(key)??{names:[],roles:new Set()};n.names.push(t.name);for(const r of t.roles)n.roles.add(r);nets.set(key,n)}
   let untyped=0;
@@ -39,12 +46,15 @@
  }
  function path(devices,links,a,b){
   if(!a||!b||a===b)return null;
-  const ids=new Set(devices.map(d=>d.id)),adj=new Map();
-  for(const l of links){if(!ids.has(l.a)||!ids.has(l.b)||!norm(l.portA)||!norm(l.portB))continue;
+  const ids=new Map(devices.map(d=>[d.id,d.type])),adj=new Map();
+  const validPort=(id,t)=>!!norm(t)&&(!bus.get(ids.get(id))||bus.get(ids.get(id)).ports.includes(norm(t)));
+  function connect(x,y){if(!adj.has(x))adj.set(x,[]);if(!adj.has(y))adj.set(y,[]);adj.get(x).push(y);adj.get(y).push(x);}
+  bus.connect(devices,(id,t)=>JSON.stringify([id,t]),connect);
+  for(const l of links){if(!ids.has(l.a)||!ids.has(l.b)||!validPort(l.a,l.portA)||!validPort(l.b,l.portB))continue;
    const x=JSON.stringify([l.a,norm(l.portA)]),y=JSON.stringify([l.b,norm(l.portB)]);
-   if(!adj.has(x))adj.set(x,[]);if(!adj.has(y))adj.set(y,[]);adj.get(x).push(y);adj.get(y).push(x);
+   connect(x,y);
   }
-  const endpoint=k=>{try{const x=JSON.parse(k);return Array.isArray(x)&&x.length===2&&ids.has(x[0])&&!!norm(x[1]);}catch{return false;}};
+  const endpoint=k=>{try{const x=JSON.parse(k);return Array.isArray(x)&&x.length===2&&ids.has(x[0])&&validPort(x[0],x[1]);}catch{return false;}};
   if(!endpoint(a)||!endpoint(b))return null;
   if(!adj.has(a)||!adj.has(b))return false;
   const seen=new Set([a]),queue=[a];for(let i=0;i<queue.length;i++){if(queue[i]===b)return true;for(const next of adj.get(queue[i]))if(!seen.has(next)){seen.add(next);queue.push(next)}}

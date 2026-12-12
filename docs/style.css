@@ -167,3 +167,8 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 @media(max-width:899px){.lib #catalog{grid-template-columns:repeat(auto-fit,minmax(min(100%,102px),1fr))}}
 .railgrid>.visualDevice .partFace{inset:0}
 .railgrid>.visualDevice .deviceCaption{bottom:16px}
+.slotStatus{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;margin:.55rem 0;padding:.45rem .6rem;border:1px solid #a6bee8;border-radius:8px;background:#edf5ff}
+.slotInfo{font-size:.875rem;font-weight:650;color:#174284}
+#catalogTarget{padding:.45rem .5rem;background:#edf5ff;border-radius:7px;margin:.45rem 0}
+#rails button.slot.slotPicked{background:#dcecff;color:#093b88;outline:2px solid #285fbf;outline-offset:-2px;font-weight:800}
+.terminalButton.busTerminal{min-width:20px;min-height:22px;border-width:1px;font-size:.57rem;padding:0 2px}

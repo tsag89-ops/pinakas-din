@@ -19,3 +19,8 @@ The bundled [OpenCircuitLabs solver](docs/vendor/SOURCE.txt) retains its [MIT no
 
 ## Public UI refresh
 The lightweight workbench keeps the same storage key and backup format as the first public ZIP. Update the source at the same Pages URL to retain local projects. The primary phone flow is **+ Εξάρτημα → search → tap to add**. Samples open as separate projects. Project backup, import, duplication and deletion are grouped under **Αρχεία έργων**.
+
+## Exact placement and terminal bars
+Tap a numbered slot, open **+ Εξάρτημα**, then choose a part. If the full width does not fit, the editor leaves the design unchanged and keeps the selected target. Clear the selection to return to automatic placement; dragging still uses the drop position.
+
+The templates include a six-terminal **Κοινή μπάρα** and **Μπάρα γείωσης PE**. Only terminals on the same bar are joined internally. The common bar is unassigned (not automatically neutral), and the PE bar does not create an earth connection in the virtual solver. This is a layout and connectivity model, not an earthing design or electrical safety check.

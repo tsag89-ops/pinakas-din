@@ -18,7 +18,7 @@ export function filterParts(parts,{query='',family='',brand=''}={}){
 }
 export function faceSpec(d){
  const words=d.type.split(' '), lead=words[0], roles=words[1];
- const style=lead==='SIM'?'virtual-'+(roles??''):(Object.hasOwn(groupStyles,lead)?groupStyles[lead]:'generic');
+ const style=lead==='BUS-COM'?'bus-com':lead==='BUS-PE'?'bus-pe':lead==='SIM'?'virtual-'+(roles??''):(Object.hasOwn(groupStyles,lead)?groupStyles[lead]:'generic');
  const declared=/^([1-4])P(\+N)?$/.exec(roles??'');
  const poles=declared?Number(declared[1])+(declared[2]?1:0):Math.max(1,Math.min(4,Number(d.w)||1));
  return {style,poles,width:Math.max(1,Math.min(6,Number(d.w)||1))};
@@ -32,6 +32,11 @@ export function faceMarkup({style,poles,width}){
  const txt=(v,x,y,f=ink)=>`<text x="${x}" y="${y}" fill="${f}" font-family="system-ui,sans-serif" font-weight="800" text-anchor="middle" font-size="5">${v}</text>`;
  const screw=(x,y)=>dot(x,y,4.2,'#303b47',shadow)+dot(x,y,2.7,'#c7ab73')+line(`M${x-1.6} ${y-1.6}l3.2 3.2m0-3.2l-3.2 3.2`,'#594e3c',0.8);
  const pos=Array.from({length:poles},(_,i)=>(i+.5)*w/poles), center=w/2;
+ if(style==='bus-com'||style==='bus-pe'){
+  const pe=style==='bus-pe', terminals=Array.from({length:6},(_,i)=>(i+1)*w/7);
+  const plate=rect(1,23,w-2,39,pe?'#266043':'#50647f',4,ink)+rect(4,31,w-8,20,'#cea754',3,'#765b35');
+  return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 ${w} 86">${plate+terminals.map(x=>screw(x,41)).join('')}</svg>`;
+ }
  const virtual=style.startsWith('virtual-');
  const dark=style==='spd'||style==='contactor'||style==='hmi'||style==='plc';
  let b=rect(.65,1.5,w-1.3,83,'#d3d9df',3,shadow)+rect(2,2,w-4,78,dark?'#445369':ivory,2)+rect(2,17,w-4,52,dark?'#324254':'#e9edf0',2)+rect(2,21,w-4,44,dark?'#52657c':'#f9faf9',2)+line(`M3 19H${w-3}M3 67H${w-3}`,metal);

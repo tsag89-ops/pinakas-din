@@ -7,7 +7,7 @@ const smallLayout=matchMedia('(max-width: 899px)');
 let libraryOpen=false;
 function showLibrary(open,focus=true){libraryOpen=open;document.body.classList.toggle('libraryOpen',open);$('openLibrary').setAttribute('aria-expanded',String(!smallLayout.matches||open));if(focus){const n=open?$('partSearch'):$('openLibrary');n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'});}}
 $('openLibrary').onclick=()=>showLibrary(true);$('closeLibrary').onclick=()=>showLibrary(false);smallLayout.addEventListener('change',()=>showLibrary(libraryOpen,false));showLibrary(false,false);
-let state, storageOK=true, selected='', move=false, zoom=44, installEvent;
+let state, storageOK=true, selected='', slotTarget=null, move=false, zoom=44, installEvent;
 try{state=JSON.parse(localStorage.getItem(key));if(!state||!Array.isArray(state.projects)||!state.projects.length||!state.projects.every(M.valid))state=null;}catch(e){storageOK=false;}
 if(!state){const p=M.empty();state={projects:[p],active:p.id};}
 const project=()=>state.projects.find(p=>p.id===state.active)??state.projects[0];
@@ -15,14 +15,36 @@ function message(s){$('message').textContent=s;}
 function storageStatus(mode){const el=$('saveState');el.dataset.state=mode;el.textContent=mode==='saved'?'Αποθηκεύτηκε σε αυτόν τον browser':mode==='error'?'Η αποθήκευση δεν είναι διαθέσιμη':'Αποθήκευση στον browser';}
 function save(){try{localStorage.setItem(key,JSON.stringify(state));storageOK=true;storageStatus('saved');return true}catch(e){storageOK=false;storageStatus('error');message('Η αποθήκευση απέτυχε. Εξήγαγε αντίγραφο τώρα.');return false}}
 function change(fn,{quiet=false}={}){const p=project(), before=clone(p);fn(p);history.push(before);const ok=save();render();if(ok&&!quiet)message('Αποθηκεύτηκε σε αυτή τη συσκευή.');}
-function create(p){state.projects.push(p);state.active=p.id;history.reset();selected='';move=false;save();render();}
+function create(p){slotTarget=null;state.projects.push(p);state.active=p.id;history.reset();selected='';move=false;save();render();}
 function option(label,value){const n=node('option',label);n.value=value;return n;}
-function typeName(d){return DINSimulation.types[d.type]?.name??Profiles.find(x=>x.code===d.type)?.name??M.catalog.find(x=>x[0]===d.type)?.[1]??d.type}
+function typeName(d){return DINBus.get(d.type)?.name??DINSimulation.types[d.type]?.name??Profiles.find(x=>x.code===d.type)?.name??M.catalog.find(x=>x[0]===d.type)?.[1]??d.type}
 function selectFill(id,items,prev){const n=$(id);n.replaceChildren(...items.map(([a,b])=>option(a,b)));if(items.some(x=>x[1]===prev))n.value=prev;}
-function addPart(type,label,w,where,note=''){const p=project(),place=where??M.first(p,w);if(!place||!M.fits(p,place.r,place.s,w)){message('Δεν χωράει σε αυτή τη θέση.');return;}const id=M.id();selected=id;move=false;change(p=>p.devices.push({id,type,label,w,note,...place}));return id;}
+const slotLabel=({r,s})=>'Ράγα '+(r+1)+' · Θέση '+(s+1);
+function renderSlotStatus(p){
+ if(slotTarget&&(slotTarget.project!==p.id||slotTarget.r>=p.rows||slotTarget.s>=p.width))slotTarget=null;
+ $('slotStatus').hidden=$('catalogTarget').hidden=!slotTarget;
+ $('slotInfo').textContent=slotTarget?'Επιλεγμένη θέση: '+slotLabel(slotTarget):'';
+ $('catalogTarget').textContent=slotTarget?'Τοποθέτηση: '+slotLabel(slotTarget):'';
+}
+function paintSlotButtons(){
+ for(const n of $('rails').querySelectorAll('button[data-slot]')){
+  const active=n.dataset.slot===(slotTarget?slotTarget.r+':'+slotTarget.s:'');
+  n.setAttribute('aria-pressed',String(active));n.classList.toggle('slotPicked',active);
+ }
+}
+$('clearSlot').onclick=()=>{slotTarget=null;renderSlotStatus(project());paintSlotButtons();$('openLibrary').focus();};
+function addPart(type,label,w,where,note=''){
+ const p=project(),target=where??slotTarget,place=DINEditor.placement(M,p,w,target);
+ if(!place){
+  const msg=target?slotLabel(target)+': δεν χωράει εκεί. Διάλεξε άλλη θέση ή μικρότερο εξάρτημα.':'Δεν υπάρχει αρκετός χώρος στη ράγα.';
+  message(msg);if(slotTarget)$('catalogTarget').textContent=msg;return;
+ }
+ const id=M.id();selected=id;move=false;slotTarget=null;change(p=>p.devices.push({id,type,label,w,note,...place}));
+ if(target)message('Τοποθετήθηκε: '+slotLabel(place)+'.');return id;
+}
 function relocate(id,r,s){const d=project().devices.find(d=>d.id===id);if(!d||!M.fits(project(),r,s,d.w,id)){message('Η θέση δεν χωράει το εξάρτημα.');return;}move=false;change(p=>{d.r=r;d.s=s});}
 function slotDrag(target,r,s){target.addEventListener('dragover',e=>e.preventDefault());target.addEventListener('drop',e=>{e.preventDefault();const dev=e.dataTransfer.getData('application/x-din-device'),c=e.dataTransfer.getData('application/x-din-part'),part=partByCode.get(c);if(dev)relocate(dev,r,s);else if(part)placeCatalogPart(part,{r,s});});}
-const allParts=[...M.catalog.map(([code,name,width],i)=>({code,name,width,family:i<8||i===14?'protection':i===8?'terminal':i===9?'meter':'control'})),...Profiles,...Object.entries(DINSimulation.types).map(([code,x])=>({code,name:x.name,width:x.w,family:'virtual'}))];
+const allParts=[...Object.entries(DINBus.bars).map(([code,x])=>({code,name:x.name,width:x.w,family:'terminal'})),...M.catalog.map(([code,name,width],i)=>({code,name,width,family:i<8||i===14?'protection':i===8?'terminal':i===9?'meter':'control'})),...Profiles,...Object.entries(DINSimulation.types).filter(([code])=>!DINBus.get(code)).map(([code,x])=>({code,name:x.name,width:x.w,family:'virtual'}))];
 const modelParts=DINEnergy.catalog.map(PartsVisual.modelPart).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'el',{numeric:true}));
 const partByCode=new Map([...allParts,...modelParts].map(p=>[p.code,p]));
 Families.virtual='Προσομοίωση AC/DC';
@@ -35,7 +57,7 @@ function partFace(d,board=false){
 function placeCatalogPart(part,where){
  const label=part.name.slice(0,80), note=part.brand?part.name.slice(0,100):'';
  const id=addPart(part.type??part.code,label,part.width,where,note);
- if(id&&part.brand)message('Το μοντέλο μπήκε ως πρότυπο. Επιβεβαίωσε το πραγματικό πλάτος DIN.');
+ if(id&&part.brand&&!where)message('Το μοντέλο τοποθετήθηκε. Επιβεβαίωσε το πραγματικό πλάτος DIN.');
  return id;
 }
 let catalogMode='template',partLimit=32;
@@ -43,6 +65,7 @@ function fillCatalogFilters(){
  const models=catalogMode==='model';
  $('templateParts').setAttribute('aria-pressed',String(!models));$('modelParts').setAttribute('aria-pressed',String(models));
  $('brandFilter').hidden=!models;
+ $('partSearch').placeholder=models?'π.χ. Hager ή A9F73106':'π.χ. RCBO, PLC ή μπάρα';
  const available=new Set((models?modelParts:allParts).map(x=>x.family));
  selectFill('partGroup',[['Όλες οι κατηγορίες',''],...Object.entries(Families).filter(([v])=>available.has(v)).map(([v,k])=>[k,v])],$('partGroup').value);
  selectFill('partBrand',[['Όλες οι μάρκες',''],...[...new Set(modelParts.map(p=>p.brand))].sort().map(b=>[b,b])],$('partBrand').value);
@@ -89,9 +112,13 @@ for(const id of ['sampleFile','backup','restore','oneBackup','duplicateProject',
 function renderRails(p){
  const rails=$('rails');rails.replaceChildren();
  for(let r=0;r<p.rows;r++){const rail=node('section',undefined,'rail'),grid=node('div',undefined,'railgrid');rail.append(node('strong','Ράγα '+(r+1)),grid);grid.style.gridTemplateColumns='repeat('+p.width+','+zoom+'px)';
- for(let s=0;s<p.width;s++){const n=node('button',String(s+1),'slot');n.style.gridColumn=s+1;n.style.gridRow='2';n.setAttribute('aria-label','Ράγα '+(r+1)+', θέση '+(s+1));n.onclick=()=>{if(move&&selected)relocate(selected,r,s);else message('Διάλεξε εξάρτημα ή χρησιμοποίησε τη μετακίνηση.');};slotDrag(n,r,s);grid.append(n);if(M.fits(p,r,s,1)){const t=node('div',undefined,'slot');t.style.gridColumn=s+1;t.style.gridRow='1';slotDrag(t,r,s);grid.append(t);}}
+ for(let s=0;s<p.width;s++){const n=node('button',String(s+1),'slot');n.style.gridColumn=s+1;n.style.gridRow='2';n.setAttribute('aria-label','Ράγα '+(r+1)+', θέση '+(s+1));n.dataset.slot=r+':'+s;n.onclick=()=>{
+  if(move&&selected){relocate(selected,r,s);return;}
+  slotTarget={r,s,project:p.id};renderSlotStatus(p);paintSlotButtons();
+  message(M.fits(p,r,s,1)?'Επέλεξε «+ Εξάρτημα» για τη συγκεκριμένη θέση.':'Η θέση είναι κατειλημμένη. Διάλεξε άλλη θέση.');
+ };slotDrag(n,r,s);grid.append(n);if(M.fits(p,r,s,1)){const t=node('div',undefined,'slot');t.style.gridColumn=s+1;t.style.gridRow='1';slotDrag(t,r,s);grid.append(t);}}
  for(const d of p.devices.filter(d=>d.r===r)){const n=node('button',undefined,'device'+(d.id===selected?' selected':''));n.style.gridColumn=(d.s+1)+' / span '+d.w;n.title=d.label;n.dataset.id=d.id;n.dataset.family=partByCode.get(d.type)?.family??'';n.classList.add('visualDevice');n.setAttribute('aria-label',d.label+' · Ράγα '+(r+1)+', θέση '+(d.s+1));n.title=d.label+(d.note&&d.note!==d.label?' · '+d.note:'');n.append(partFace(d,true),node('strong',d.label,'deviceCaption'));n.draggable=true;n.ondragstart=e=>e.dataTransfer.setData('application/x-din-device',d.id);n.onclick=()=>{selected=d.id;move=false;render();};grid.append(n);}
- rails.append(rail);} if(showWires&&p.links.length){const over=boardWires(p,rails);rails.append(over);}if(wiring)rails.append(terminalButtons(p,rails));
+ rails.append(rail);} renderSlotStatus(p);paintSlotButtons();if(showWires&&p.links.length){const over=boardWires(p,rails);rails.append(over);}if(wiring)rails.append(terminalButtons(p,rails));
 }
 function materialRows(p){return M.materials(p).map(d=>{const tr=node('tr');for(const s of [d.n,typeName(d),d.w,d.note||'—'])tr.append(node('td',s));return tr;});}
 const svgNS='http://www.w3.org/2000/svg';
@@ -102,6 +129,10 @@ function anchors(p,rails){
  const root=rails.getBoundingClientRect(), map=new Map();
  for(const d of p.devices){const e=[...rails.querySelectorAll('.device')].find(x=>x.dataset.id===d.id);if(!e)continue;const r=e.getBoundingClientRect(), names=ports(d,p);
   for(const [i,t] of names.entries()){
+   const bar=DINBus.get(d.type);if(bar){
+    const x=r.left-root.x+(i+1)*r.width/(names.length+1),y=r.top-root.y+r.height*41/86;
+    map.set(JSON.stringify([d.id,WireCheck.norm(t)]),{x,y,id:d.id,t,d,top:false});continue;
+   }
    const top=i%2===0,column=Math.floor(i/2),n=Math.ceil((names.length-(top?0:1))/2), x=r.left-root.x+(column+1)*r.width/(n+1),y=(top?r.top+13:r.bottom-14)-root.y;
    map.set(JSON.stringify([d.id,WireCheck.norm(t)]),{x,y,id:d.id,t,d,top});
   }
@@ -122,7 +153,7 @@ function clickTerminal(id,t){
 }
 function terminalButtons(p,rails){
  const {map}=anchors(p,rails), overlay=node('div',undefined,'terminalLayer');
- for(const {x,y,id,t,d} of map.values()){if(!t)continue;const n=node('button',t,'terminalButton');n.style.left=x+'px';n.style.top=y+'px';n.dataset.port=t;n.setAttribute('aria-label',d.label+' / '+t);n.setAttribute('aria-pressed',String(wireStart?.id===id&&wireStart.t===t));n.onclick=()=>clickTerminal(id,t);overlay.append(n);}
+ for(const {x,y,id,t,d} of map.values()){if(!t)continue;const n=node('button',t,'terminalButton');n.style.left=x+'px';n.style.top=y+'px';n.dataset.port=t;if(DINBus.get(d.type))n.classList.add('busTerminal');n.setAttribute('aria-label',d.label+' / '+t);n.setAttribute('aria-pressed',String(wireStart?.id===id&&wireStart.t===t));n.onclick=()=>clickTerminal(id,t);overlay.append(n);}
  return overlay;
 }
 function boardWires(p,rails){
@@ -166,7 +197,7 @@ function refreshPaths(p){
  for(const f of ['pathA','pathB'])selectFill(f,[['Διάλεξε ακροδέκτη',''],...values],$(f).value);
  $('pathCheck').disabled=values.length<2;$('pathResult').textContent='';
 }
-$('pathCheck').onclick=()=>{const p=project(),r=WireCheck.path(p.devices,p.links,$('pathA').value,$('pathB').value);$('pathResult').textContent=r===null?'Επίλεξε δύο διαφορετικούς καταχωρισμένους ακροδέκτες.':r?'Υπάρχει διαδρομή μέσω καταχωρισμένων αγωγών.':'Δεν υπάρχει καταχωρισμένη διαδρομή. Αν την περίμενες, έλεγξε τις συνδέσεις ή τη σήμανση.';};
+$('pathCheck').onclick=()=>{const p=project(),r=WireCheck.path(p.devices,p.links,$('pathA').value,$('pathB').value);$('pathResult').textContent=r===null?'Επίλεξε δύο διαφορετικούς καταχωρισμένους ακροδέκτες.':r?'Υπάρχει διαδρομή μέσω αγωγών ή κοινής μπάρας.':'Δεν υπάρχει καταχωρισμένη διαδρομή. Αν την περίμενες, έλεγξε τις συνδέσεις ή τη σήμανση.';};
 $('pathA').onchange=$('pathB').onchange=()=>{$('pathResult').textContent='';};
 function renderEndpointPickers(p){
  const choices=p.devices.flatMap(d=>ports(d,p).map(t=>[d.label+' · Ρ'+(d.r+1)+'/'+(d.s+1)+' / '+t,JSON.stringify([d.id,t])]));
@@ -187,7 +218,7 @@ function render(){
  $('name').value=p.name;$('width').value=p.width;$('rows').value=p.rows;$('projectNotes').value=p.notes;$('undo').disabled=!history.canUndo;$('redo').disabled=!history.canRedo;
  $('summary').textContent=p.devices.length+' εξαρτήματα · '+(p.width*p.rows-p.devices.reduce((s,d)=>s+d.w,0))+' ελεύθερες θέσεις · '+p.links.length+' συνδέσεις';
  $('emptyBoard').hidden=p.devices.length>0||p.links.length>0;
- $('deviceEditor').hidden=!d;$('hint').textContent=wiring?'Πάτησε δύο ακροδέκτες στη διάταξη. Επιλέγεις χρώμα από τη φόρμα Συνδέσεις.':move?'Διάλεξε τη νέα θέση έναρξης.':'Πάτησε εξάρτημα για επεξεργασία. Για μετακίνηση, πάτησε «Μετακίνηση» και μετά μία θέση.';
+ $('deviceEditor').hidden=!d;$('hint').textContent=wiring?'Πάτησε δύο ακροδέκτες στη διάταξη. Επιλέγεις χρώμα από τη φόρμα Συνδέσεις.':move?'Διάλεξε τη νέα θέση έναρξης.':'Πάτησε αριθμό θέσης και μετά «+ Εξάρτημα». Πάτησε υπάρχον εξάρτημα για επεξεργασία.';
  if(d){$('deviceLabel').value=d.label;$('deviceNote').value=d.note;$('deviceWidth').value=d.w;$('move').textContent=move?'Ακύρωση μετακίνησης':'Μετακίνηση';}
  renderRails(p);refreshPaths(p);renderSimControls(p);displaySimulation();
  const opts=p.devices.map(d=>[d.label+' · Ρ'+(d.r+1)+'/'+(d.s+1),d.id]);const prevTo=$('to').value;selectFill('from',opts,$('from').value);selectFill('to',opts,prevTo||opts[1]?.[1]);$('linkForm').querySelector('button').disabled=!p.devices.length;renderEndpointPickers(p);
@@ -201,7 +232,7 @@ $('new').onclick=()=>create(M.empty());$('projects').onchange=e=>{state.active=e
 $('deleteProject').onclick=()=>{if(!confirm('Διαγραφή του έργου «'+project().name+'»;'))return;state.projects=state.projects.filter(p=>p.id!==project().id);if(!state.projects.length)state.projects.push(M.empty());state.active=state.projects[0].id;history.reset();selected='';move=false;save();render();};
 $('demo').onclick=()=>{const p=M.empty('Δείγμα διάταξης');p.notes='Δοκιμαστική διάταξη για εξοικείωση. Δεν αποτελεί οδηγία καλωδίωσης.';p.devices=[{id:M.id(),type:'MAIN',label:'Q0',r:0,s:0,w:2,note:''},{id:M.id(),type:'RCD',label:'F1',r:0,s:3,w:2,note:''},{id:M.id(),type:'MCB',label:'F2',r:0,s:7,w:1,note:''},{id:M.id(),type:'TB',label:'X1',r:1,s:0,w:1,note:''}];create(p);$('boardTitle').focus();message('Το δείγμα άνοιξε ως νέο έργο.');};
 $('sampleFile').onclick=()=>$('demo').click();
-$('custom').onclick=()=>{const t=prompt('Όνομα προσαρμοσμένου εξαρτήματος (έως 40 χαρακτήρες)');if(!t?.trim())return;const w=Number(prompt('Πόσες θέσεις DIN καταλαμβάνει;', '1'));if(!Number.isInteger(w)||w<1){message('Χρειάζεται θετικός ακέραιος αριθμός θέσεων.');return;}addPart(t.trim().slice(0,40),t.trim().slice(0,40),w);};
+$('custom').onclick=()=>{const t=prompt('Όνομα προσαρμοσμένου εξαρτήματος (έως 40 χαρακτήρες)');if(!t?.trim())return;const w=Number(prompt('Πόσες θέσεις DIN καταλαμβάνει;', '1'));if(!Number.isInteger(w)||w<1){message('Χρειάζεται θετικός ακέραιος αριθμός θέσεων.');return;}const name=t.trim().slice(0,40);if(addPart(DINBus.get(name)?'CUSTOM':name,name,w)&&smallLayout.matches){showLibrary(false,false);$('boardTitle').focus();}};
 function applyHistory(dir){const current=project(),p=history[dir](current);if(!p)return;if(current.energy)p.energy=current.energy;wireStart=null;move=false;
  state.projects[state.projects.findIndex(x=>x.id===p.id)]=p;previousProject='';save();render();message(dir==='undo'?'Η αλλαγή αναιρέθηκε.':'Η αλλαγή επανήλθε.');
 }
@@ -213,7 +244,7 @@ $('name').onchange=e=>change(p=>{p.name=e.target.value});$('projectNotes').oncha
 for(const f of ['width','rows'])$(f).onchange=e=>{const p=project(),n=Number(e.target.value);if(!M.valid({...p,[f]:n})){e.target.value=p[f];message('Μετακίνησε πρώτα τα εξαρτήματα που δεν χωρούν.');return;}change(p=>{p[f]=n});};
 $('deviceLabel').onchange=e=>change(p=>{const d=p.devices.find(d=>d.id===selected);if(d)d.label=e.target.value;});
 $('deviceNote').onchange=e=>change(p=>{const d=p.devices.find(d=>d.id===selected);if(d)d.note=e.target.value;});
-$('deviceWidth').onchange=e=>{const d=project().devices.find(d=>d.id===selected),w=Number(e.target.value);if(!d||!M.fits(project(),d.r,d.s,w,d.id)){if(d)e.target.value=d.w;message('Το νέο πλάτος δεν χωράει.');return;}change(()=>{d.w=w});};
+$('deviceWidth').onchange=e=>{const d=project().devices.find(d=>d.id===selected),w=Number(e.target.value);if(d&&DINBus.get(d.type)&&w<3){e.target.value=d.w;message('Η μπάρα χρειάζεται τουλάχιστον 3 θέσεις στο σχέδιο.');return;}if(!d||!M.fits(project(),d.r,d.s,w,d.id)){if(d)e.target.value=d.w;message('Το νέο πλάτος δεν χωράει.');return;}change(()=>{d.w=w});};
 $('move').onclick=()=>{move=!move;render();};$('remove').onclick=()=>{if(project().links.some(l=>l.a===selected||l.b===selected)&&!confirm('Θα αφαιρεθούν και οι συνδέσεις του εξαρτήματος. Συνέχεια;'))return;const id=selected;selected='';move=false;change(p=>{p.devices=p.devices.filter(d=>d.id!==id);if(p.simSettings){for(const k of simKeys)if(p.simSettings[k])delete p.simSettings[k][id];}for(const k of simKeys)delete simCtl[k][id];p.links=p.links.filter(l=>l.a!==id&&l.b!==id);});};
 let wireEdit=null;
 function beginWireEdit(l){wireEdit={project:project().id,id:l.id};for(const [f,v] of Object.entries({from:l.a,to:l.b,color:l.color,wireLabel:l.label,portA:l.portA,portB:l.portB,roleA:l.roleA,roleB:l.roleB}))$(f).value=v??'';renderEndpointPickers(project());$('linkForm').querySelector('button').textContent='Αποθήκευση σύνδεσης';$('linkForm').scrollIntoView({block:'nearest'});message('Επεξεργασία υπάρχοντος καλωδίου.');}
@@ -298,6 +329,7 @@ function saveSimSettings(p){const v=$('simVolts'),f=$('simHz');if(!v.checkValidi
 $('simHours').onchange=$('simVolts').onchange=$('simHz').onchange=()=>{saveSimSettings(project());displaySimulation();};
 $('linkForm').onsubmit=e=>{
  e.preventDefault();const p=project(),a=$('from').value,b=$('to').value,color=$('color').value,label=$('wireLabel').value,portA=$('portA').value.trim(),portB=$('portB').value.trim(),roleA=$('roleA').value,roleB=$('roleB').value,edit=wireEdit?.project===p.id?wireEdit.id:null,n={id:edit??M.id(),a,b,color,label,portA,portB,roleA,roleB};
+ for(const [id,port] of [[a,portA],[b,portB]]){const bar=DINBus.get(p.devices.find(d=>d.id===id)?.type);if(bar&&!bar.ports.includes(WireCheck.norm(port))){message('Στη μπάρα διάλεξε ακροδέκτη T1 έως T6.');return;}}
  const others=p.links.filter(l=>l.id!==edit);if(!M.valid({...p,links:[...others,n]})){message(p.links.length>=300?'Μέγιστο: 300 συνδέσεις ανά έργο.':'Διάλεξε διαφορετικά εξαρτήματα ή δύο διαφορετικούς ακροδέκτες.');return;}
  if(others.some(l=>duplicateWire(l,n))){message('Αυτή η σύνδεση υπάρχει ήδη.');return;}
  wireEdit=null;$('linkForm').querySelector('button').textContent='Προσθήκη';change(p=>{p.links=edit?p.links.map(l=>l.id===edit?n:l):[...p.links,n];});for(const f of ['wireLabel','portA','portB','roleA','roleB'])$(f).value='';

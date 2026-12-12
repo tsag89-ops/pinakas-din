@@ -25,3 +25,10 @@ export function layoutSchematic(devices,links){
  }
  return {ordered,edges,pos,depth:Math.max(1,layers.size),rows:Math.max(1,...[...layers.values()].map(x=>x.length)),islands:island};
 }
+
+// An explicit target must succeed exactly or fail; never silently use the first gap.
+export function placement(model,project,width,target){
+ if(!Number.isInteger(width)||width<1)return null;
+ if(target==null)return model.first(project,width);
+ return model.fits(project,target.r,target.s,width)?{r:target.r,s:target.s}:null;
+}
