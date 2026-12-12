@@ -21,18 +21,63 @@ function typeName(d){return DINSimulation.types[d.type]?.name??Profiles.find(x=>
 function selectFill(id,items,prev){const n=$(id);n.replaceChildren(...items.map(([a,b])=>option(a,b)));if(items.some(x=>x[1]===prev))n.value=prev;}
 function addPart(type,label,w,where,note=''){const p=project(),place=where??M.first(p,w);if(!place||!M.fits(p,place.r,place.s,w)){message('Δεν χωράει σε αυτή τη θέση.');return;}const id=M.id();selected=id;move=false;change(p=>p.devices.push({id,type,label,w,note,...place}));return id;}
 function relocate(id,r,s){const d=project().devices.find(d=>d.id===id);if(!d||!M.fits(project(),r,s,d.w,id)){message('Η θέση δεν χωράει το εξάρτημα.');return;}move=false;change(p=>{d.r=r;d.s=s});}
-function slotDrag(target,r,s){target.addEventListener('dragover',e=>e.preventDefault());target.addEventListener('drop',e=>{e.preventDefault();const dev=e.dataTransfer.getData('application/x-din-device'),c=e.dataTransfer.getData('application/x-din-part'),part=allParts.find(x=>x.code===c);if(dev)relocate(dev,r,s);else if(part)addPart(part.code,part.name,part.width,{r,s});});}
+function slotDrag(target,r,s){target.addEventListener('dragover',e=>e.preventDefault());target.addEventListener('drop',e=>{e.preventDefault();const dev=e.dataTransfer.getData('application/x-din-device'),c=e.dataTransfer.getData('application/x-din-part'),part=partByCode.get(c);if(dev)relocate(dev,r,s);else if(part)placeCatalogPart(part,{r,s});});}
 const allParts=[...M.catalog.map(([code,name,width],i)=>({code,name,width,family:i<8||i===14?'protection':i===8?'terminal':i===9?'meter':'control'})),...Profiles,...Object.entries(DINSimulation.types).map(([code,x])=>({code,name:x.name,width:x.w,family:'virtual'}))];
+const modelParts=DINEnergy.catalog.map(PartsVisual.modelPart).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'el',{numeric:true}));
+const partByCode=new Map([...allParts,...modelParts].map(p=>[p.code,p]));
 Families.virtual='Προσομοίωση AC/DC';
-const letters=x=>x.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
-selectFill('partGroup',[['Όλες οι κατηγορίες',''],...Object.entries(Families).map(([v,k])=>[k,v])]);
-function renderCatalog(){
- const query=letters($('partSearch').value.trim()),group=$('partGroup').value, found=allParts.filter(x=>(!group||x.family===group)&&letters(x.code+' '+x.name).includes(query));
- $('noParts').hidden=found.length!==0;
- $('partCount').textContent=found.length+' από '+allParts.length+' πρότυπα · ενδεικτικά πλάτη';
- $('catalog').replaceChildren(...found.map(({code,name,width})=>{const n=node('button',name,'part');n.append(node('small',width+' θέσ.'));n.draggable=true;n.onclick=()=>{if(addPart(code,name,width)&&smallLayout.matches){showLibrary(false,false);$('boardTitle').focus();}};n.ondragstart=e=>e.dataTransfer.setData('application/x-din-part',code);return n;}));
+const faceCache=new Map();
+function partFace(d,board=false){
+ const spec=PartsVisual.faceSpec(d),k=JSON.stringify(spec), n=node('span',undefined,'partFace');
+ if(!faceCache.has(k))faceCache.set(k,PartsVisual.faceMarkup(spec));
+ n.innerHTML=faceCache.get(k);if(board)n.firstElementChild.setAttribute('preserveAspectRatio','none');return n;
 }
-$('clearParts').onclick=()=>{$('partSearch').value='';$('partGroup').value='';renderCatalog();$('partSearch').focus();};$('partSearch').oninput=renderCatalog;$('partGroup').onchange=renderCatalog;renderCatalog();
+function placeCatalogPart(part,where){
+ const label=part.name.slice(0,80), note=part.brand?part.name.slice(0,100):'';
+ const id=addPart(part.type??part.code,label,part.width,where,note);
+ if(id&&part.brand)message('Το μοντέλο μπήκε ως πρότυπο. Επιβεβαίωσε το πραγματικό πλάτος DIN.');
+ return id;
+}
+let catalogMode='template',partLimit=32;
+function fillCatalogFilters(){
+ const models=catalogMode==='model';
+ $('templateParts').setAttribute('aria-pressed',String(!models));$('modelParts').setAttribute('aria-pressed',String(models));
+ $('brandFilter').hidden=!models;
+ const available=new Set((models?modelParts:allParts).map(x=>x.family));
+ selectFill('partGroup',[['Όλες οι κατηγορίες',''],...Object.entries(Families).filter(([v])=>available.has(v)).map(([v,k])=>[k,v])],$('partGroup').value);
+ selectFill('partBrand',[['Όλες οι μάρκες',''],...[...new Set(modelParts.map(p=>p.brand))].sort().map(b=>[b,b])],$('partBrand').value);
+}
+function catalogTile(part){
+ const {code,name,width,brand,model,kind}=part,n=node('button',undefined,'part visualTile'), label=node('span',undefined,'visualTileLabel');
+ n.type='button';n.setAttribute('aria-label',name+' · '+width+' θέσ.');n.title=name;
+ label.append(node('strong',brand?model:name),node('small',(brand?brand+' · ':'')+width+' θέσ.'));
+ if(kind)label.append(node('small',kind));
+ n.append(partFace({type:part.type??code,w:width}),label);n.draggable=true;
+ n.onclick=()=>{if(placeCatalogPart(part)&&smallLayout.matches){showLibrary(false,false);$('boardTitle').focus();}};
+ n.ondragstart=e=>e.dataTransfer.setData('application/x-din-part',code);
+ return n;
+}
+function renderCatalog(keep=false){
+ const models=catalogMode==='model', items=models?modelParts:allParts;
+ const found=PartsVisual.filterParts(items,{query:$('partSearch').value,family:$('partGroup').value,brand:models?$('partBrand').value:''});
+ $('noParts').hidden=found.length!==0;
+ $('partCount').textContent=found.length+' από '+items.length+(models?' μοντέλα ράγας':' πρότυπα')+(found.length>partLimit?' · '+partLimit+' εμφανίζονται':'');
+ const visible=found.slice(0,partLimit), area=$('catalog');
+ if(keep){
+   const first=area.childElementCount;
+   area.append(...visible.slice(first).map(catalogTile));
+   area.children[first]?.focus({preventScroll:true});area.children[first]?.scrollIntoView({block:'nearest'});
+ }else{area.replaceChildren(...visible.map(catalogTile));$('catalogScroll').scrollTop=0;}
+ $('moreParts').hidden=found.length<=partLimit;
+}
+function resetResults(){partLimit=32;renderCatalog();}
+function setCatalogMode(mode){catalogMode=mode;fillCatalogFilters();resetResults();}
+$('templateParts').onclick=()=>setCatalogMode('template');$('modelParts').onclick=()=>setCatalogMode('model');
+$('moreParts').onclick=()=>{partLimit+=32;renderCatalog(true);};
+$('clearParts').onclick=()=>{$('partSearch').value='';$('partGroup').value='';$('partBrand').value='';resetResults();$('partSearch').focus();};
+$('partSearch').oninput=resetResults;$('partGroup').onchange=resetResults;$('partBrand').onchange=resetResults;
+$('partsLibrary').addEventListener('keydown',e=>{if(e.key==='Escape'&&smallLayout.matches){e.preventDefault();showLibrary(false);}});
+setCatalogMode('template');
 let showWires=true;let wiring=false,wireStart=null;const simBlank=()=>({switches:{},limits:{},loads:{},caps:{},inds:{},coils:{},tripped:[]});const simKeys=['limits','loads','caps','inds','coils'];let simCtl=simBlank(),simActive=false,previousProject='',latestSim=null;
 $('wires').onclick=()=>{showWires=!showWires;$('wires').setAttribute('aria-pressed',String(showWires));renderRails(project());};
 $('tapWire').onclick=()=>{wiring=!wiring;wireStart=null;move=false;render();};
@@ -45,7 +90,7 @@ function renderRails(p){
  const rails=$('rails');rails.replaceChildren();
  for(let r=0;r<p.rows;r++){const rail=node('section',undefined,'rail'),grid=node('div',undefined,'railgrid');rail.append(node('strong','Ράγα '+(r+1)),grid);grid.style.gridTemplateColumns='repeat('+p.width+','+zoom+'px)';
  for(let s=0;s<p.width;s++){const n=node('button',String(s+1),'slot');n.style.gridColumn=s+1;n.style.gridRow='2';n.setAttribute('aria-label','Ράγα '+(r+1)+', θέση '+(s+1));n.onclick=()=>{if(move&&selected)relocate(selected,r,s);else message('Διάλεξε εξάρτημα ή χρησιμοποίησε τη μετακίνηση.');};slotDrag(n,r,s);grid.append(n);if(M.fits(p,r,s,1)){const t=node('div',undefined,'slot');t.style.gridColumn=s+1;t.style.gridRow='1';slotDrag(t,r,s);grid.append(t);}}
- for(const d of p.devices.filter(d=>d.r===r)){const n=node('button',undefined,'device'+(d.id===selected?' selected':''));n.style.gridColumn=(d.s+1)+' / span '+d.w;n.title=d.label;n.dataset.id=d.id;n.dataset.family=allParts.find(x=>x.code===d.type)?.family??'';n.append(node('small',d.type),node('strong',d.label),node('small',d.note));n.draggable=true;n.ondragstart=e=>e.dataTransfer.setData('application/x-din-device',d.id);n.onclick=()=>{selected=d.id;move=false;render();};grid.append(n);}
+ for(const d of p.devices.filter(d=>d.r===r)){const n=node('button',undefined,'device'+(d.id===selected?' selected':''));n.style.gridColumn=(d.s+1)+' / span '+d.w;n.title=d.label;n.dataset.id=d.id;n.dataset.family=partByCode.get(d.type)?.family??'';n.classList.add('visualDevice');n.setAttribute('aria-label',d.label+' · Ράγα '+(r+1)+', θέση '+(d.s+1));n.title=d.label+(d.note&&d.note!==d.label?' · '+d.note:'');n.append(partFace(d,true),node('strong',d.label,'deviceCaption'));n.draggable=true;n.ondragstart=e=>e.dataTransfer.setData('application/x-din-device',d.id);n.onclick=()=>{selected=d.id;move=false;render();};grid.append(n);}
  rails.append(rail);} if(showWires&&p.links.length){const over=boardWires(p,rails);rails.append(over);}if(wiring)rails.append(terminalButtons(p,rails));
 }
 function materialRows(p){return M.materials(p).map(d=>{const tr=node('tr');for(const s of [d.n,typeName(d),d.w,d.note||'—'])tr.append(node('td',s));return tr;});}
@@ -273,9 +318,7 @@ $('print').onclick=()=>{const p=project(), page=$('printPage'),top=node('div',un
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(!installEvent)return;await installEvent.prompt();installEvent=null;$('install').hidden=true;};
 const energyUI=DINEnergy.attachEnergy(project,save,downloadFile,c=>{
- const variants={'breaker':['MCB',1],'rcd':['RCD',2],'contactor':['CT',3],'psu':['PSU',3]};
- const [generic,w0]=variants[c.type]??['CUSTOM',1];const w=c.type==='breaker'?(c.poles??w0):w0;const type=c.type==='breaker'&&[2,3].includes(w)?'MCB '+w+'P':generic;
- const text=(c.brand+' '+c.model);if(addPart(type,text.slice(0,80),w,undefined,text.slice(0,100)))message('Μπήκε στη διάταξη ως πρότυπο. Επιβεβαίωσε το πραγματικό πλάτος θέσεων DIN.');
+ const part=PartsVisual.modelPart(c);if(part)placeCatalogPart(part);
 });
 $('simUseEnergy').onclick=()=>{if(!latestSim?.ok||!$('simHours').checkValidity()||$('simHours').value==='')return;if(energyUI.fromCircuit(latestSim,$('simHours').valueAsNumber)){document.querySelector('[data-view="energy"]').click();$('energy').scrollIntoView({block:'start'});}else message('Η ένδειξη δεν μπορεί να μεταφερθεί. Έλεγξε το φορτίο και το όριο 50 καταχωρίσεων.');};
 render();if(!storageOK){storageStatus('error');message('Η τοπική αποθήκευση δεν είναι διαθέσιμη.');}

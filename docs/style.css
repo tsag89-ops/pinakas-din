@@ -133,3 +133,37 @@ dialog{background:var(--panel);width:min(500px,calc(100% - 28px))}
 }
 }
 @media print{.skip{display:none!important}}
+
+/* Physical-looking, generic DIN front faces and the illustrated picker. */
+:root{--rail-metal:#d4dde3}
+.catalogTabs,.catalogFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:.45rem 0}
+.catalogFilters:has(#brandFilter[hidden]){grid-template-columns:minmax(0,1fr)}
+.catalogTabs button{font-size:.85rem;padding:.45rem .25rem;line-height:1.2;min-height:44px}
+.libraryIntro,.catalogFine{font-size:.8rem;margin:.5rem 0}
+#catalogScroll{max-height:min(480px,53vh);overflow:auto;overscroll-behavior:contain;padding:3px 4px 4px;scrollbar-width:thin}
+#catalogScroll #partCount{margin:0 0 .45rem;font-size:.81rem}
+.lib #catalog{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible;padding:0;gap:7px}
+.lib .visualTile{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;padding:7px 4px;gap:5px;min-width:0;background:#f7faff;border-color:#ccdcf0;min-height:117px}
+.lib .visualTile:hover,.lib .visualTile:focus-visible{background:#e8f1ff;border-color:#6896cf}
+.partFace{display:grid;place-items:center;min-width:0;min-height:0;pointer-events:none;color:inherit}
+.partFace svg{height:100%;width:100%;display:block}
+.visualTile .partFace{height:55px;width:100%;max-width:92px}
+.visualTileLabel{display:block;width:100%;line-height:1.17}
+.visualTileLabel strong,.lib .visualTile small{display:block;white-space:normal;overflow-wrap:anywhere}
+.visualTileLabel strong{font-size:.77rem}
+.lib .visualTile small{font-size:.7rem;line-height:1.14;margin-top:3px}
+#moreParts{width:100%;margin-top:7px;min-height:44px}
+#viewport{background:#ecf0f3;background-image:linear-gradient(90deg,#dce5eb33 1px,transparent 1px)}
+.railgrid{position:relative;isolation:isolate;border-radius:4px;background:linear-gradient(to bottom,#e2e8ed 0 15%,#f0f3f5 15% 76%,#e0e7eb 76%);border-inline:1px solid #c8d3dd}
+.railgrid::before{content:"";position:absolute;inset:30px 0 auto;height:24px;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 9px,#687786 9px 23px,transparent 23px 34px) center/100% 5px no-repeat,linear-gradient(#9daeba,#f1f5f7 18%,#bcc8d1 31%,var(--rail-metal) 69%,#f4f6f7 82%,#9daeba);box-shadow:0 2px 2px #4e60764a;border-block:1px solid #8999a8}
+.railgrid>.slot:not(button){background:transparent;border-color:transparent}
+.railgrid>.visualDevice,.railgrid>.visualDevice[data-family]{padding:0 1px;border:1px solid #8997a4;border-radius:4px;position:relative;background:#f4f6f7;box-shadow:0 2px 3px #34485c55;overflow:visible;display:block}
+.railgrid>.visualDevice:hover{background:#f4f6f7;border-color:#4d75ae}
+.railgrid>.visualDevice .partFace{position:absolute;inset:0 0 14px}
+.railgrid>.visualDevice .deviceCaption{margin:0;position:absolute;bottom:1px;left:1px;right:1px;padding:1px 2px;background:#fff7d9;color:#243148;font-size:.64rem;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:2px}
+.visualDevice .simState{position:absolute;z-index:1;top:3px;left:2px;right:2px;background:#fff;border-radius:2px;font-size:.62rem;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.visualDevice.selected{outline-offset:1px}
+@media(min-width:900px){.layout{grid-template-columns:clamp(245px,26vw,335px) minmax(0,1fr)}}
+@media(max-width:899px){.lib #catalog{grid-template-columns:repeat(auto-fit,minmax(min(100%,102px),1fr))}}
+.railgrid>.visualDevice .partFace{inset:0}
+.railgrid>.visualDevice .deviceCaption{bottom:16px}
